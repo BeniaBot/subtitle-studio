@@ -23,7 +23,9 @@ namespace SubtitleStudio
 
         public ModelsDlg() : base(Lang.T("מודלים על המחשב (בטא)"), Ico.Download, 620)
         {
-            Subtitle = Lang.T("תמלול, תרגום ועוזר בלי אינטרנט. מורידים פעם אחת, ומוחקים מתי שרוצים.");
+            Subtitle = LocalAssist.Released
+                ? Lang.T("תמלול, תרגום ועוזר בלי אינטרנט. מורידים פעם אחת, ומוחקים מתי שרוצים.")
+                : Lang.T("תמלול ותרגום בלי אינטרנט. מורידים פעם אחת, ומוחקים מתי שרוצים.");
 
             Lbl machine = Hint(Lang.F("המחשב הזה: {0} זיכרון, {1} ליבות. מודל שכבד לו - כתוב לידו.",
                 Theme.Ltr(Gb(MachineInfo.TotalMB)), Theme.Ltr(MachineInfo.Cores.ToString())));
@@ -31,6 +33,7 @@ namespace SubtitleStudio
 
             foreach (ModelTask task in Shown)
             {
+                if (task == ModelTask.Assistant && !LocalAssist.Released) continue;
                 Section(TaskName(task));
                 foreach (ModelPack p in ModelCatalog.All)
                 {

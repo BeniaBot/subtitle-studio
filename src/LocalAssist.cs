@@ -25,7 +25,11 @@ namespace SubtitleStudio
         internal const string PackId = "assist-gemma4-e2b";
         /// <summary>איפה העוזר עובד: ״local״ - על המחשב; אחרת גוגל. ``aiwhere=`` בהגדרות.</summary>
         internal static string Where = "";
-        internal static bool On { get { return Where == "local"; } }
+        /// <summary>**מוסתר עד שיעבור במחשב חלש** (30.11, 0.8.48): במכונה של שתי ליבות ו-6GB עבר בקשה אחת מתוך שמונה. כבוי - אין שאלה
+        /// ״איפה העוזר יעבוד?״, אין מעבר בתפריט, החבילה לא בחלון המודלים, והמדריך לא מזכיר אותו; ``aiwhere=local`` שנשמר - נשאר בקובץ
+        /// ולא פועל. הבדיקות (test-local) עובדות על הרתמה עצמה ולא תלויות בזה.</summary>
+        internal static bool Released = false;
+        internal static bool On { get { return Released && Where == "local"; } }
         internal static bool Installed { get { return ModelCatalog.Installed(ModelCatalog.ById(PackId)); } }
 
         internal const string Rules =

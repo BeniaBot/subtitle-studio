@@ -263,7 +263,7 @@ namespace SubtitleStudio
             // 0.6GB ו-2.7 שניות על שתי ליבות. ``engine-llama`` - אותו מנוע של המתרגם המדויק
             r.Add(Pack(LocalAssist.PackId, ModelTask.Assistant, ModelTier.Balanced, Lang.T("העוזר החכם על המחשב"),
                        Lang.T("בלי אינטרנט ובלי מפתח: מבין בקשות ועושה אותן. פחות חכם מהעוזר של גוגל, ולא רואה ולא שומע את הקובץ."), "he",
-                       2770, 3000, "Apache 2.0", "", "engine-llama", true));
+                       2770, 3000, "Apache 2.0", "", "engine-llama", LocalAssist.Released));
             p = r[r.Count - 1];
             p.Credit = "Google Gemma 4 · ggml-org (GGUF) · llama.cpp";
             p.Tag = "local-assist-1";

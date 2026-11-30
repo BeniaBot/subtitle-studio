@@ -253,6 +253,7 @@ namespace SubtitleStudio
             items.Add(MenuItem.Make(Lang.T("המפתח של גוגל"), Lang.T("המפתח שהעוזר עובד איתו"), Ico.Key,
                 delegate { AiSetupDlg d = new AiSetupDlg(); d.ShowDialog(this); }));
             // **איפה העוזר עובד** (22.11, `LocalAssist`): דרך גוגל, או על המחשב (בטא). המעבר מתחיל שיחה חדשה - השיחה של אחד לא מתאימה לשני
+            if (LocalAssist.Released)
             items.Add(LocalAssist.On
                 ? MenuItem.Make(Lang.T("לעבור לעוזר של גוגל"), Lang.T("חכם יותר, רואה ושומע את הקובץ; צריך אינטרנט ומפתח"), Ico.Sparkles,
                     delegate { SwitchWhere(""); })

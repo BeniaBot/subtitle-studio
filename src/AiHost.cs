@@ -24,7 +24,7 @@ namespace SubtitleStudio
                 return;
             }
             // **בלי מפתח של גוגל - לשאול איפה** (22.11): עד כאן נפתח רק חלון המפתח, ומי שאין לו מפתח לא הגיע לעוזר בכלל
-            if (!LocalAssist.On && !Ai.HasKey)
+            if (LocalAssist.Released && !LocalAssist.On && !Ai.HasKey)
             {
                 int pick = Ui.Msg(this, Lang.T("איפה העוזר יעבוד?"),
                     Lang.F("דרך גוגל - חכם יותר, רואה ושומע את הקובץ, וצריך אינטרנט ומפתח חינמי. על המחשב (בטא) - בלי אינטרנט ובלי מפתח, פשוט יותר, והורדה חד-פעמית של כ-{0}.", Theme.Ltr("2.8 GB")),
