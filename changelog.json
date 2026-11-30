@@ -2,6 +2,57 @@
   "_comment": "יומן שינויים קריא-למכונה. כל פריט מתויג major/feature/fix, וכך אפשר לנסח תקציר שמתקצר ככל שהקפיצה גדולה יותר. נקרא ע\"י Updater.Changelog דרך raw.githubusercontent.com. סדר יורד.",
   "versions": [
     {
+      "v": "0.8.48",
+      "date": "2026-11-30",
+      "items": [
+        {
+          "t": "major",
+          "s": "קובץ קול הוא קובץ מלא בתוכנה: ״התאמה לגודל״, דחיסה, ״המרת פורמט״ (MP3, M4A, WAV, FLAC, OGG), דהייה, חיבור קבצים ובחירת ערוץ עובדים גם על קול, וחלון הכלים מראה רק את מה שמתאים לקובץ. הכפתור הירוק על קובץ קול יוצר וידאו עם הכתוביות - על רקע כהה, על תמונת העטיפה, או על תמונה מהמחשב",
+          "en": "An audio file is a full citizen: \"Fit to size\", compress, \"Convert format\" (MP3, M4A, WAV, FLAC, OGG), fade, join files and track choice all work on audio, and the tools window shows only what fits the file. The green button on an audio file makes a video with the subtitles - on a dark background, on the cover art, or on a picture from your computer"
+        },
+        {
+          "t": "feature",
+          "s": "טשטוש וצנזורה עם הרבה אזורים: כשהנגן עצור רואים את האזור הנבחר גם מחוץ לזמן שלו, ואת שאר האזורים כקו עם מספר; בחירה ברשימה מעבירה את הנגן לאזור, והאזורים מסומנים גם על ציר הזמן הראשי",
+          "en": "Blur and censor with many areas: with the player paused you see the selected area even outside its time, and the other areas as an outline with a number; picking one in the list moves the player to it, and the areas are marked on the main timeline too"
+        },
+        {
+          "t": "feature",
+          "s": "בטא: תרגום קל על המחשב גם מעברית לאנגלית (הורדה של כ-\u202a190\u00a0MB\u202c). התוכנה בוחרת לבד את המודל לפי כיוון התרגום",
+          "en": "Beta: light translation on the PC now also goes from Hebrew to English (a download of about 190 MB). The app picks the model by the direction of the translation"
+        },
+        {
+          "t": "feature",
+          "s": "שמות ברורים יותר: התפריט ״הסרט״ נקרא עכשיו ״כלים״, החלון ״כלים נוספים״, ובכל מקום שדורש תמונה כתוב ״וידאו״",
+          "en": "Clearer names: the \"Video\" menu is now \"Tools\", its window \"More tools\", and wherever a picture is needed it says \"video\""
+        },
+        {
+          "t": "fix",
+          "s": "״התאמה לגודל״ על קובץ MP3 ארוך ניסה לקודד תמונה שאין בו ונכשל",
+          "en": "\"Fit to size\" on a long MP3 tried to encode a picture the file does not have, and failed"
+        },
+        {
+          "t": "fix",
+          "s": "בטשטוש, הפריים של ״סוף כאן״ יצא גלוי בווידאו שנוצר",
+          "en": "In blur, the frame at \"End here\" came out unblurred in the finished video"
+        },
+        {
+          "t": "fix",
+          "s": "וידאו ממצלמות ישנות (MJPEG) נפתח כקובץ קול",
+          "en": "Video from old cameras (MJPEG) opened as an audio file"
+        },
+        {
+          "t": "fix",
+          "s": "״המילון שלי״ ורשימת אזורי הטשטוש: פס הגלילה נגרר",
+          "en": "\"My dictionary\" and the blur areas list: the scroll bar can be dragged"
+        },
+        {
+          "t": "fix",
+          "s": "חלון המודלים על המחשב מסודר יותר: שורה אחת לכל מודל, ואזהרה רק ליד מודל שכבד למחשב",
+          "en": "The models window is tidier: one line per model, and a warning only next to a model that is too heavy for this PC"
+        }
+      ]
+    },
+    {
       "v": "0.8.47",
       "date": "2026-11-22",
       "items": [
