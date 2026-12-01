@@ -470,7 +470,7 @@ namespace SubtitleStudio
             // הדרך״). עד אז ״הקטנה לגודל מבוקש״ היה כאן וגם ברשימה, ליד ״דחיסה״ ו״וואטסאפ״ - שלושתם עכשיו ״הקטנת הקובץ״ אחד.
             items.Add(MenuItem.Group(Lang.T("שיתוף והמרה")));
             MenuItem shrinkItem = MenuItem.Make(Lang.T("הקטנת הקובץ"),
-                Lang.T("לפי איכות, לגודל מבוקש או לוואטסאפ - וידאו או קול"), Ico.Download,
+                Lang.T("לפי איכות, לגודל מבוקש או לוואטסאפ"), Ico.Download,
                 delegate { OpenMainTool(Lang.T("הקטנת הקובץ")); }).Cat(AiPerms.Media);
             shrinkItem.Enabled = _mi != null;
             items.Add(shrinkItem);

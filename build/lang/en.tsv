@@ -2200,10 +2200,10 @@ OGG - קטן מאוד, לא כל נגן פותח	OGG - very small, not every pla
 בוחרים כמה ישקול	You pick how big
 קצת, בינוני או הרבה	Light to strong
 חיתוך מסגרת	Crop
-לוואטסאפ	WhatsApp
-נפתח בכל טלפון	Opens on any phone
+לוואטסאפ	For WhatsApp
+נפתח בכל טלפון	Opens on phones
 שיתוף והמרה	Share and convert
-לפי איכות, לגודל מבוקש או לוואטסאפ - וידאו או קול	By quality, to a size, or for WhatsApp - video or audio
+לפי איכות, לגודל מבוקש או לוואטסאפ	By quality, to a size, or for WhatsApp
 אנימציה מהקטע המסומן - רואים אותה ואת המשקל לפני השמירה	An animation of the marked section, seen before saving
 מהירות, עוצמת שמע, ניקוי רעש, חיבור קבצים, סיבוב ועוד	Speed, volume, noise cleaning, joining files, rotating and more
 # ---- DlgGif.cs - editing (1.12.2026) ----
