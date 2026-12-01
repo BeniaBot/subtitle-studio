@@ -935,6 +935,7 @@ namespace SubtitleStudio
             string[][] files = new string[][]
             {
                 new string[] { "MIT.txt",      "Subtext-MIT.txt" },
+                new string[] { "MIT-GifX.txt", "GifX-encoder-MIT.txt" },
                 new string[] { "GPL-3.0.txt",  "FFmpeg-GPLv3.txt" },
                 new string[] { "OFL-1.1.txt",  "IBM-Plex-font-OFL.txt" },
                 new string[] { "AGPL-3.0.txt", "Hspell-dictionary-AGPLv3.txt" }
