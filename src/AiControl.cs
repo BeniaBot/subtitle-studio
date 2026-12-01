@@ -270,7 +270,7 @@ namespace SubtitleStudio
         private int AiWinCat(Form f)
         {
             if (f is AiSetupDlg || f is GroqSetupDlg || f is AiPermsDlg) return -2;
-            if (f is CutDlg || f is ExportVideoDlg || f is ToolsDlg || f is ToolRunDlg) return AiPerms.Media;
+            if (f is CutDlg || f is ExportVideoDlg || f is ToolsDlg || f is ToolRunDlg || f is GifDlg) return AiPerms.Media;
             if (f is TranscribeDlg || f is TranscribeRunDlg) return AiPerms.Send;
             if (f is SettingsDlg || f is UpdateDlg || f is AboutDlg || f is SpellSetupDlg || f is LocalSetupDlg || f is StorageDlg) return AiPerms.Prefs;
             if (f is ExtractSubsDlg) return AiPerms.Files;

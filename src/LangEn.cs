@@ -750,7 +750,6 @@ namespace SubtitleStudio
             "בדיקת הווידאו", "Checking the video",
             "שמירה בגודל המבוקש", "Saving at the requested size",
             "יצירת GIF מהקטע המסומן", "Make a GIF from the marked section",
-            "ממיר את הטווח שסימנתם על הציר לאנימציה קצרה", "Turns the range you marked on the timeline into a short animation",
             "כלים נוספים", "More tools",
             "יעבוד על הטווח המסומן: {0} – {1}", "Will work on the marked range: {0} – {1}",
             "לא סומן טווח על הציר - הפעולה תרוץ על כל הקובץ.", "No range is marked on the timeline - the action will run on the whole file.",
@@ -911,9 +910,9 @@ namespace SubtitleStudio
             "סוגר את הקובץ והכתוביות וחוזר למסך הפתיחה (Ctrl+N)", "Closes the file and subtitles, back to the start (Ctrl+N)",
             "שמירת הפרויקט", "Save the project",
             "קובץ המקור, הכתוביות והעיצוב יחד - כדי להמשיך אחר כך", "The source file, the subtitles and the style together - to go on later",
+            "לקפוץ לכתובית שמכילה מילה (Ctrl+F)", "Jump to a subtitle containing a word (Ctrl+F)",
         };
         private static readonly string[] P3 = new string[] {
-            "לקפוץ לכתובית שמכילה מילה (Ctrl+F)", "Jump to a subtitle containing a word (Ctrl+F)",
             "מחיקת כל הכתוביות", "Delete all subtitles",
             "מרוקן את הרשימה; הקובץ נשאר פתוח", "Empties the list; the file stays open",
             "הבאת כתוביות", "Get subtitles",
@@ -1213,9 +1212,9 @@ namespace SubtitleStudio
             "פתחו קובץ או צרו כתוביות, ואז אפשר לשמור את הפרויקט.", "Open a file or make subtitles, and then you can save the project.",
             "פרויקט של Subtext|*{0}", "Subtext project|*{0}",
             "הפרויקט לא נשמר", "The project wasn't saved",
+            "הפרויקט נשמר:  {0}‏   ·   בפעם הבאה הוא יחכה במסך הפתיחה", "Project saved:  {0}   ·   next time it will be waiting on the start screen",
         };
         private static readonly string[] P4 = new string[] {
-            "הפרויקט נשמר:  {0}‏   ·   בפעם הבאה הוא יחכה במסך הפתיחה", "Project saved:  {0}   ·   next time it will be waiting on the start screen",
             "לא הצלחתי לפתוח את הפרויקט", "Couldn't open the project",
             "לפתוח את הפרויקט?", "Open the project?",
             "הכתוביות שלא נשמרו יאבדו.", "Unsaved subtitles will be lost.",
@@ -1515,9 +1514,9 @@ namespace SubtitleStudio
             "להקריא את התשובות בקול", "Read the answers aloud",
             "לא נקלט כלום - נסו שוב, קרוב יותר למיקרופון", "Nothing was heard - try again, closer to the microphone",
             "מקשיב... לחיצה - שולח", "Listening... click to send",
+            "הודעה קולית ({0} שניות)", "Voice message ({0} seconds)",
         };
         private static readonly string[] P5 = new string[] {
-            "הודעה קולית ({0} שניות)", "Voice message ({0} seconds)",
             "אני רוצה כתוביות", "I want subtitles",
             "מה אתה יודע לעשות?", "What can you do?",
             "נעצר", "Stopped",
@@ -1739,12 +1738,6 @@ namespace SubtitleStudio
             "התמונה והקול מומרים לצורה שנפתחת בכל מקום. לוקח זמן, ובאיכות הכי גבוהה.", "The picture and sound are converted to a form that opens everywhere. Takes a while, at the highest quality.",
             "תוך שניות, בלי שום שינוי באיכות. אבל לא כל טלפון פותח MKV.", "In seconds, with no change in quality. But not every phone opens MKV.",
             "גודל", "Size",
-            "קטן - לצ׳אט (320)", "Small - for chat (320)",
-            "בינוני - מומלץ (480)", "Medium - recommended (480)",
-            "גדול (640)", "Large (640)",
-            "הקטע המסומן ארוך מדקה - GIF כזה יוצא ענק. סמנו קטע קצר יותר (עד חצי דקה).", "The marked section is longer than a minute - such a GIF comes out huge. Mark a shorter one (up to half a minute).",
-            "לא סומן קטע, והווידאו ארוך מדקה - GIF של כל הווידאו יוצא ענק. סמנו על הציר קטע קצר (I ו-O), עד חצי דקה.", "No section is marked, and the video is longer than a minute - a GIF of all of it comes out huge. Mark a short section on the timeline (I and O), up to half a minute.",
-            "{0} שניות - GIF ארוך יוצא כבד. לשיתוף, עדיף עד 10-15 שניות.", "{0} seconds - a long GIF comes out heavy. For sharing, 10-15 seconds is better.",
             "הוספת מוזיקת רקע", "Add background music",
             "מוזיקה בשקט מתחת לדיבור - ויורדת עוד כשמדברים", "Quiet music under the speech - and it dips further while people talk",
             "קובץ המוזיקה", "The music file",
@@ -1817,8 +1810,6 @@ namespace SubtitleStudio
             "מחפש פנים בווידאו... {0}%", "Looking for faces in the video... {0}%",
             "חיפוש הפנים נכשל", "Face search failed",
             "לא נמצאו פנים", "No faces found",
-        };
-        private static readonly string[] P6 = new string[] {
             "הגלאי לא מצא פנים בווידאו. פנים קטנות מאוד, מהצד או בחושך הוא עלול לפספס - אותן מסמנים ביד.", "The detector found no faces in the video. It may miss very small faces, faces in profile or in the dark - mark those by hand.",
             "נמצאו פנים", "Faces found",
             "החיפוש נעצר באמצע - נוספו רק הפנים שנמצאו עד שם.", "The search was stopped midway - only the faces found up to there were added.",
@@ -1826,6 +1817,8 @@ namespace SubtitleStudio
             "מעקב", "Track",
             "האזור הולך אחרי מה שבתוכו (לוגו, שלט, אדם) - מהרגע של הנגן ועד סוף האזור", "The area follows what is inside it (a logo, a sign, a person) - from where the player is to the end of the area",
             "מעקב מכאן", "Track from here",
+        };
+        private static readonly string[] P6 = new string[] {
             "האזור לא מוסתר ברגע הזה - מזיזים את הנגן לזמן שלו, ואז ״מעקב״.", "The area is not hidden at this moment - move the player into its time, then \"Track\".",
             "אין לאן לעקוב - האזור נגמר כאן.", "Nothing to track - the area ends here.",
             "עוקב אחרי מה שבאזור...", "Tracking what is in the area...",
@@ -2067,6 +2060,24 @@ namespace SubtitleStudio
             "חסרה תמונה", "No picture",
             "נוצר קובץ וידאו חדש: הקול של הקובץ, והכתוביות על הרקע שבחרתם. עובד בכל מקום, כולל וואטסאפ ויוטיוב.", "A new video is made: the sound of the file, with the subtitles over the background you chose. Works everywhere, including WhatsApp and YouTube.",
             "יוצר וידאו מקובץ הקול", "Making a video from the audio file",
+            "יצירת GIF", "Make a GIF",
+            "יוצר אנימציה מהקטע המסומן - רואים אותה ואת המשקל שלה לפני השמירה", "Makes an animation of the marked section - you see it, and its size, before saving",
+            "מהקטע המסומן: {0} – {1}  ·  {2}", "From the marked section: {0} – {1}  ·  {2}",
+            "כל הווידאו  ·  {0}", "The whole video  ·  {0}",
+            "קטן", "Small",
+            "בינוני", "Medium",
+            "גדול", "Large",
+            "לצ׳אט", "for chat",
+            "תמונה מונפשת", "Animated image",
+            "יישמר ברגע שיהיה מוכן…", "Will be saved as soon as it's ready…",
+            "{0} - GIF ארוך יוצא כבד. לשיתוף, עדיף עד 15 שניות.", "{0} - a long GIF comes out heavy. For sharing, up to 15 seconds is better.",
+            "הקטע המסומן ארוך מדקה - GIF כזה יוצא ענק. סמנו קטע של עד דקה (ולשיתוף - עד 15 שניות).", "The marked section is longer than a minute - such a GIF comes out huge. Mark a section of up to a minute (and for sharing - up to 15 seconds).",
+            "לא סומן קטע, והווידאו ארוך מדקה - GIF של כל הווידאו יוצא ענק. סמנו על הציר קטע קצר (I ו-O), עד דקה.", "No section is marked, and the video is longer than a minute - a GIF of all of it comes out huge. Mark a short section on the timeline (I and O), up to a minute.",
+            "מכין את ה-GIF…", "Making the GIF…",
+            "לא הצלחנו ליצור GIF מהקטע הזה.", "Couldn't make a GIF from this section.",
+            "{0} תמונות בשנייה", "{0} frames a second",
+            "חוזר בלולאה", "loops",
+            "השמירה נכשלה", "Saving failed",
         };
 
         public static void Fill(Dictionary<string, string> d)

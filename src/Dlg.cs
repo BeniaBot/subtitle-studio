@@ -262,6 +262,8 @@ namespace SubtitleStudio
         internal string TitleText { get { return _title; } }
         internal string SubtitleText { get { return Subtitle; } }
         internal Btn OkButton { get { return _bottom.Count > 0 ? _bottom[0] as Btn : null; } }
+        /// <summary>״ביטול״ של <see cref="Buttons"/> (או null).</summary>
+        protected Btn CancelButton { get { return _bottom.Count > 1 ? _bottom[1] as Btn : null; } }
 
         // ---------- פריסה מחדש כשמסתירים שורות ----------
         private class FlowRow
@@ -419,6 +421,14 @@ namespace SubtitleStudio
         /// <summary>**עבודה הסתיימה** (הצליחה, בוטלה, הסיכום - ״נשמר: שם · גודל״ או השגיאה, הקובץ). הצ׳אט אומר את זה כשהעוזר
         /// הפעיל אותה (0.8.15): עד אז הוא כתב ״התחלתי״ ונעלם, וסוף העבודה לא נאמר בשיחה.</summary>
         public static event Action<bool, bool, string, string> Ended;
+
+        /// <summary>עבודה שלא רצה בחלון הזה (״יצירת GIF״ - נוצר בחלון שלו) מודיעה כאן שהסתיימה, כמו שהחלון הזה מודיע.</summary>
+        internal static void Report(bool success, bool cancelled, string text, string path)
+        {
+            if (Ended == null) return;
+            try { Ended(success, cancelled, text, path); }
+            catch { }
+        }
         private FfJob _job;
         private double _prog;
         private string _status = Lang.T("מתחיל...");

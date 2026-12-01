@@ -82,6 +82,8 @@ namespace SubtitleStudio
         /// עד 0.8.8 ״התאמה לגודל״ אמרה ״הקובץ כבר קטן מהגודל הזה״ - והכפתור הפיק קובץ באותו גודל, ב-480p במקום
         /// 720p; ו״שינוי רזולוציה״ ל-720p על סרטון של 720p קודד אותו מחדש לקובץ כבד פי 2.6 (נמדד 8.10).</summary>
         public Func<ToolCtx, string> Block;
+        /// <summary>לכלי יש חלון משלו במקום <see cref="ToolRunDlg"/> (״יצירת GIF״: תצוגה חיה וגודל אמיתי). מקבל: החלון הראשי, הקובץ, הטווח.</summary>
+        public Func<MainForm, MediaInfo, long, long, Dlg> OwnDialog;
     }
 
     /// <summary>תוצאת החישוב של "כמה איכות נכנסת בגודל הזה".</summary>
@@ -1012,46 +1014,15 @@ namespace SubtitleStudio
             MediaTool gif = new MediaTool();
             gif.Group = Lang.T("תמונה");
             gif.Name = Lang.T("יצירת GIF מהקטע המסומן");
-            gif.Desc = Lang.T("ממיר את הטווח שסימנתם על הציר לאנימציה קצרה");
+            gif.Desc = Lang.T("יוצר אנימציה מהקטע המסומן - רואים אותה ואת המשקל שלה לפני השמירה");
             gif.Icon = Ico.Sparkles;
             gif.NeedsVideo = true;
             gif.UseRange = true;
             gif.OutExt = ".gif";
             gif.OutSuffix = "";
-            // **גודל לבחירה** (0.8.34; עד אז 640 ו-15 פריימים בשנייה, תמיד)
-            gif.ParamKind = 2;
-            gif.ParamLabel = Lang.T("גודל");
-            gif.Options = new string[] { Lang.T("קטן - לצ׳אט (320)"), Lang.T("בינוני - מומלץ (480)"), Lang.T("גדול (640)") };
-            gif.DefOption = 1;
-            // **בלי קטע מסומן - כל הסרט** (0.8.34): GIF של עשר דקות הוא מאות מגה ורבע שעה של המתנה, בלי שום אזהרה
-            gif.Block = delegate (ToolCtx c)
-            {
-                double sec = c.HasRange ? (c.B - c.A) / 1000.0 : (c.Mi != null ? c.Mi.DurationSec : 0);
-                if (sec <= 60) return null;
-                return c.HasRange
-                    ? Lang.T("הקטע המסומן ארוך מדקה - GIF כזה יוצא ענק. סמנו קטע קצר יותר (עד חצי דקה).")
-                    : Lang.T("לא סומן קטע, והווידאו ארוך מדקה - GIF של כל הווידאו יוצא ענק. סמנו על הציר קטע קצר (I ו-O), עד חצי דקה.");
-            };
-            gif.Hint = delegate (ToolCtx c)
-            {
-                double sec = c.HasRange ? (c.B - c.A) / 1000.0 : (c.Mi != null ? c.Mi.DurationSec : 0);
-                return sec > 15 ? Lang.F("{0} שניות - GIF ארוך יוצא כבד. לשיתוף, עדיף עד 10-15 שניות.", Theme.Ltr(Math.Round(sec).ToString(CultureInfo.InvariantCulture))) : "";
-            };
-            gif.Build = delegate (ToolCtx c)
-            {
-                // האורך נחתך **בתוך** שרשרת הפילטרים: עם ‎-t אחרי הקלט, GIF מקובץ TS יצא ריק
-                // (נמדד); ‎trim+setpts עובד בכל הצורות
-                string cut = c.HasRange ? "trim=duration=" + Tc.Ff(c.B - c.A) + ",setpts=PTS-STARTPTS," : "";
-                int box = c.Opt == 0 ? 320 : c.Opt == 2 ? 640 : 480, fps = c.Opt == 0 ? 10 : c.Opt == 2 ? 15 : 12;
-                return c.RangeIn() + "-i " + Ff.Q(c.In) + " " +
-                       // בתוך ריבוע (הגודל שנבחר), בלי להגדיל: עד 0.8.1 הרוחב היה 640 תמיד, וסרטון עומד
-                       // יצא GIF של 640×1403 ושל 37 מגה לשש שניות
-                       "-filter_complex \"" + cut + "fps=" + fps + ",scale='min(" + box + ",iw)':'min(" + box + ",ih)':force_original_aspect_ratio=decrease:flags=lanczos,split[s0][s1];" +
-                       // פלטה ממה שזז, דיתור בתבנית קבועה, ועדכון רק של מה שהשתנה בין פריימים. עד 0.8.8 sierra2_4a: ״רעש״
-                       // על כל הפריים, ש-GIF דוחס רע. נמדד 8.10 על חמישה סרטונים אמיתיים (טלפון, רחפן, מצלמה, רשת): קטן ב-8-25%,
-                       // וגם קרוב יותר למקור בכולם; בעין - שמיים ופנים חלקים במקום מגורענים
-                       "[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle\" -loop 0 " + Ff.Q(c.Out);
-            };
+            // **חלון משלו** (1.12.2026, ``DlgGif.cs``): הגיף נוצר כשהחלון נפתח ומתנגן בו, וליד כל גודל - המשקל האמיתי. המקודד - ``GifEncoder.cs``
+            // (עד 0.8.48: ‏palettegen של ffmpeg, לוח צבעים אחד לכל הגיף - ראו docs/EXPERIMENTS.md סעיף 6). הגבולות - ``GifDlg.Blocked``
+            gif.OwnDialog = delegate (MainForm m, MediaInfo mi, long a, long b) { return new GifDlg(m, mi, a, b); };
             t.Add(gif);
 
             // יציב: ‏List.Sort לא שומר על הסדר של שווים, ועד 0.8.34 ההשוואה החזירה 0 לכל שני כלים מאותה קבוצה
@@ -1163,9 +1134,15 @@ namespace SubtitleStudio
 
         private void RunTool(MediaTool tool)
         {
-            ToolRunDlg d = new ToolRunDlg(_main, tool, _mi, _a, _b, _pos);
+            Dlg d = Open(_main, tool, _mi, _a, _b, _pos);
             d.ShowDialog(this);
             d.Dispose();
+        }
+
+        /// <summary>החלון של הכלי: שלו (<see cref="MediaTool.OwnDialog"/>), או הכללי.</summary>
+        internal static Dlg Open(MainForm main, MediaTool t, MediaInfo mi, long a, long b, long pos)
+        {
+            return t.OwnDialog != null ? t.OwnDialog(main, mi, t.UseRange ? a : -1, t.UseRange ? b : -1) : new ToolRunDlg(main, t, mi, a, b, pos);
         }
 
         /// <summary>למה הכלי לא מתאים לקובץ הפתוח (null = מתאים). **גם כשפותחים אותו ישירות** - מהתפריט או מהעוזר: עד 0.8.48 רק הרשימה
@@ -1185,7 +1162,7 @@ namespace SubtitleStudio
                 if (t.Name != name) continue;
                 string no = Unfit(t, mi);
                 if (no != null) { Ui.Info(main, t.Name, no); return; }
-                ToolRunDlg d = new ToolRunDlg(main, t, mi, a, b, pos);
+                Dlg d = Open(main, t, mi, a, b, pos);
                 d.ShowDialog(main);
                 d.Dispose();
                 return;

@@ -774,7 +774,6 @@ MP4 מהיר - העתקת זרם בלי קידוד	Fast MP4 - stream copy withou
 בדיקת הווידאו	Checking the video
 שמירה בגודל המבוקש	Saving at the requested size
 יצירת GIF מהקטע המסומן	Make a GIF from the marked section
-ממיר את הטווח שסימנתם על הציר לאנימציה קצרה	Turns the range you marked on the timeline into a short animation
 כלים נוספים	More tools
 יעבוד על הטווח המסומן: {0} – {1}	Will work on the marked range: {0} – {1}
 לא סומן טווח על הציר - הפעולה תרוץ על כל הקובץ.	No range is marked on the timeline - the action will run on the whole file.
@@ -1806,12 +1805,6 @@ MKV לא מקבל את התמונה של RealMedia כמו שהיא. ״MP4 - נפ
 התמונה והקול מומרים לצורה שנפתחת בכל מקום. לוקח זמן, ובאיכות הכי גבוהה.	The picture and sound are converted to a form that opens everywhere. Takes a while, at the highest quality.
 תוך שניות, בלי שום שינוי באיכות. אבל לא כל טלפון פותח MKV.	In seconds, with no change in quality. But not every phone opens MKV.
 גודל	Size
-קטן - לצ׳אט (320)	Small - for chat (320)
-בינוני - מומלץ (480)	Medium - recommended (480)
-גדול (640)	Large (640)
-הקטע המסומן ארוך מדקה - GIF כזה יוצא ענק. סמנו קטע קצר יותר (עד חצי דקה).	The marked section is longer than a minute - such a GIF comes out huge. Mark a shorter one (up to half a minute).
-לא סומן קטע, והווידאו ארוך מדקה - GIF של כל הווידאו יוצא ענק. סמנו על הציר קטע קצר (I ו-O), עד חצי דקה.	No section is marked, and the video is longer than a minute - a GIF of all of it comes out huge. Mark a short section on the timeline (I and O), up to half a minute.
-{0} שניות - GIF ארוך יוצא כבד. לשיתוף, עדיף עד 10-15 שניות.	{0} seconds - a long GIF comes out heavy. For sharing, 10-15 seconds is better.
 הוספת מוזיקת רקע	Add background music
 מוזיקה בשקט מתחת לדיבור - ויורדת עוד כשמדברים	Quiet music under the speech - and it dips further while people talk
 קובץ המוזיקה	The music file
@@ -2140,3 +2133,23 @@ OGG - קטן מאוד, לא כל נגן פותח	OGG - very small, not every pla
 חסרה תמונה	No picture
 נוצר קובץ וידאו חדש: הקול של הקובץ, והכתוביות על הרקע שבחרתם. עובד בכל מקום, כולל וואטסאפ ויוטיוב.	A new video is made: the sound of the file, with the subtitles over the background you chose. Works everywhere, including WhatsApp and YouTube.
 יוצר וידאו מקובץ הקול	Making a video from the audio file
+
+# ---- DlgGif.cs (1.12.2026) ----
+יצירת GIF	Make a GIF
+יוצר אנימציה מהקטע המסומן - רואים אותה ואת המשקל שלה לפני השמירה	Makes an animation of the marked section - you see it, and its size, before saving
+מהקטע המסומן: {0} – {1}  ·  {2}	From the marked section: {0} – {1}  ·  {2}
+כל הווידאו  ·  {0}	The whole video  ·  {0}
+קטן	Small
+בינוני	Medium
+גדול	Large
+לצ׳אט	for chat
+תמונה מונפשת	Animated image
+יישמר ברגע שיהיה מוכן…	Will be saved as soon as it's ready…
+{0} - GIF ארוך יוצא כבד. לשיתוף, עדיף עד 15 שניות.	{0} - a long GIF comes out heavy. For sharing, up to 15 seconds is better.
+הקטע המסומן ארוך מדקה - GIF כזה יוצא ענק. סמנו קטע של עד דקה (ולשיתוף - עד 15 שניות).	The marked section is longer than a minute - such a GIF comes out huge. Mark a section of up to a minute (and for sharing - up to 15 seconds).
+לא סומן קטע, והווידאו ארוך מדקה - GIF של כל הווידאו יוצא ענק. סמנו על הציר קטע קצר (I ו-O), עד דקה.	No section is marked, and the video is longer than a minute - a GIF of all of it comes out huge. Mark a short section on the timeline (I and O), up to a minute.
+מכין את ה-GIF…	Making the GIF…
+לא הצלחנו ליצור GIF מהקטע הזה.	Couldn't make a GIF from this section.
+{0} תמונות בשנייה	{0} frames a second
+חוזר בלולאה	loops
+השמירה נכשלה	Saving failed
