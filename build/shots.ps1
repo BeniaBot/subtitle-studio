@@ -177,8 +177,8 @@ $forms = @(
     # ״המרת פורמט״: וידאו, ורק הקול עם קטע מסומן
     @{ n = 'Convert';     make = { NewOf 'ConvertDlg' @($null, $mi, [int64]-1, [int64]-1, [int]-1) } },
     @{ n = 'ConvertAudio'; make = { NewOf 'ConvertDlg' @($null, $mi, [int64]1000, [int64]6000, [int]1) } },
-    # תפריט ״כלים״ האמיתי (MainForm.VideoMenuItems) עם קובץ פתוח
-    @{ n = 'ToolsMenu';   make = { $mm = MainWith 1200 800 $true; $its = (TY 'MainForm').GetMethod('VideoMenuItems', $IN).Invoke($mm, @()); [Activator]::CreateInstance((TY 'PopupMenu'), $IN -bor [Reflection.BindingFlags]::CreateInstance, $null, @($its, [int]350), $null) } },
+    # תפריט ״כלים״ האמיתי (MainForm.VideoMenuItems) עם קובץ - בלי OpenMedia: הנגן שלו נשאר חי ותקע את הצילום
+    @{ n = 'ToolsMenu';   make = { $mm = MainWith 1200 800 $false; (TY 'MainForm').GetField('_mi', $IN).SetValue($mm, $mi); $its = (TY 'MainForm').GetMethod('VideoMenuItems', $IN).Invoke($mm, @()); [Activator]::CreateInstance((TY 'PopupMenu'), $IN -bor [Reflection.BindingFlags]::CreateInstance, $null, @($its, [int]350), $null) } },
     @{ n = 'Trim';        make = { NewOf 'CutDlg' @($null, $mi, $doc, $null, $null) } },
     @{ n = 'Zones';       make = { NewOf 'ZonesDlg' @($null, $mi, $null) } },
     @{ n = 'Zones2';      make = { $z = NewOf 'ZonesDlg' @($null, $mi, $null); $am = $z.GetType().GetMethod('AddZone', $IN); [void]$am.Invoke($z, @([Drawing.RectangleF]::new(0.1, 0.1, 0.3, 0.3))); [void]$am.Invoke($z, @([Drawing.RectangleF]::new(0.55, 0.5, 0.3, 0.35))); $z } },

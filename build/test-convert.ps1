@@ -184,11 +184,12 @@ Check '״כלים נוספים״: 14 כלים, בלי ההמרה, הגיף וכ�
 $td.Dispose()
 # התפריט ״כלים״
 $mf = [Activator]::CreateInstance((T 'MainForm'))
-[void](T 'MainForm').GetMethod('OpenMedia', $IN).Invoke($mf, @([string]$src.mp4))
+# בלי OpenMedia: הנגן שהוא מפעיל (ffmpeg) נשאר חי ומחזיק את הפלט של הבדיקה - היא נתקעה כך (1.12.2026). התפריט קורא רק את _mi
+(T 'MainForm').GetField('_mi', $IN).SetValue($mf, $mi.mp4.psobject.BaseObject)
 $items = @((T 'MainForm').GetMethod('VideoMenuItems', $IN).Invoke($mf, @()) | Where-Object { -not $_.Header -and -not $_.Separator } | ForEach-Object { $_.Text })
 $want = @('חיתוך קטעים', 'טשטוש וצנזורה', 'הקטנת הקובץ', 'המרת פורמט', 'יצירת GIF', 'כלים נוספים', 'פרטי הקובץ')
 Check 'התפריט ״כלים״: חיתוך, טשטוש, הקטנה, המרה, GIF - ואז כלים נוספים ופרטי הקובץ' (($items -join '|') -eq ($want -join '|')) ($items -join ' | ')
-[void](T 'MainForm').GetMethod('OpenMedia', $IN).Invoke($mf, @([string]$src.mp3))
+(T 'MainForm').GetField('_mi', $IN).SetValue($mf, $mi.mp3.psobject.BaseObject)
 $gifIt = @((T 'MainForm').GetMethod('VideoMenuItems', $IN).Invoke($mf, @()) | Where-Object { $_.Text -eq 'יצירת GIF' })[0]
 Check '...ובקובץ קול ״יצירת GIF״ כבוי' (-not $gifIt.Enabled) ''
 $mf.Dispose()
