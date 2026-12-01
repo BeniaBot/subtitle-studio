@@ -40,10 +40,25 @@ namespace SubtitleStudio
         private volatile bool _closing;
         private readonly string _tmp;
 
+        // **עריכה** (1.12.2026): מהירות, כיוון, חיתוך מסגרת, כתוביות - ארבעה כרטיסים מתחת לגדלים. כל שינוי יוצר את הגיף מחדש.
+        private readonly GifEdit _edit = new GifEdit();
+        private readonly Btn[] _opts = new Btn[4];
+        private readonly List<Cue> _cues;
+        private readonly SubStyle _style;
+        private bool _subsOn;
+        private RectangleF _cropBefore;
+        internal static readonly double[] Speeds = { 0.5, 1, 1.5, 2 };
+        /// <summary>מעל שתי דקות של גיף (קטע של דקה בחצי מהירות ובבומרנג) - לא: קובץ ענק, ושום שיתוף לא מקבל אותו.</summary>
+        internal const double MaxOutSec = 120;
+
         public GifDlg(MainForm main, MediaInfo mi, long a, long b)
+            : this(main, mi, a, b, main != null ? main.CurrentCues : null, main != null ? main.CurrentStyle : null) { }
+
+        /// <summary>עם הכתוביות והעיצוב שבחלון הראשי (בבדיקות - בלי חלון ראשי).</summary>
+        public GifDlg(MainForm main, MediaInfo mi, long a, long b, List<Cue> cues, SubStyle style)
             : base(Lang.T("יצירת GIF"), Ico.Sparkles, 600)
         {
-            _main = main; _mi = mi;
+            _main = main; _mi = mi; _cues = cues; _style = style;
             bool range = a >= 0 && b > a;
             _from = range ? a : 0;
             _dur = range ? b - a : (mi != null ? mi.DurationMs : 0);
@@ -53,6 +68,8 @@ namespace SubtitleStudio
             _tmp = Path.Combine(Ff.TempDir(), "gif-" + Guid.NewGuid().ToString("N").Substring(0, 8));
 
             _view = new GifView();
+            _view.CropDone += delegate { EndCrop(true); };
+            _view.CropCancel += delegate { EndCrop(false); };
             Row(_view, 300, 8);
 
             _stats = Hint("");
@@ -77,7 +94,10 @@ namespace SubtitleStudio
                 Controls.Add(s);
                 _sizes[k] = s;
             }
-            Y += h + Theme.S(10);
+            Y += h + Theme.S(14);
+
+            Section(Lang.T("עריכה"));
+            Options();
 
             _note = Hint("");
             Row(_note, 20, 10);
@@ -106,7 +126,18 @@ namespace SubtitleStudio
         /// <summary>המידות שייצאו בגודל הזה: בתוך ריבוע, בלי להגדיל (כמו השרשרת של ffmpeg).</summary>
         internal static Size Fit(MediaInfo mi, int box)
         {
+            return FitCrop(mi, box, RectangleF.Empty);
+        }
+
+        /// <summary><see cref="Fit"/> של החלק שנחתך (בזוגיים, כמו המסנן).</summary>
+        internal static Size FitCrop(MediaInfo mi, int box, RectangleF crop)
+        {
             int w = mi != null && mi.Width > 0 ? mi.Width : 16, h = mi != null && mi.Height > 0 ? mi.Height : 9;
+            if (!crop.IsEmpty)
+            {
+                w = Math.Max(2, (int)(w * crop.Width) / 2 * 2);
+                h = Math.Max(2, (int)(h * crop.Height) / 2 * 2);
+            }
             double k = Math.Min(1.0, Math.Min(box / (double)w, box / (double)h));
             return new Size(Math.Max(1, (int)Math.Round(w * k)), Math.Max(1, (int)Math.Round(h * k)));
         }
@@ -117,7 +148,10 @@ namespace SubtitleStudio
             get
             {
                 if (_mi == null || !_mi.HasVideo) return Lang.T("הכלי הזה עובד על התמונה, ובקובץ הפתוח יש רק קול.");
-                if (_dur / 1000.0 <= MaxSec) return null;
+                if (_dur / 1000.0 <= MaxSec)
+                    return OutSec > MaxOutSec
+                        ? Lang.F("כך ייצא GIF של {0} - ענק. לבחור מהירות רגילה או בלי בומרנג, או לסמן קטע קצר יותר.", Seconds((long)(OutSec * 1000)))
+                        : null;
                 return _from > 0 || (_dur < (_mi != null ? _mi.DurationMs : 0))
                     ? Lang.T("הקטע המסומן ארוך מדקה - GIF כזה יוצא ענק. סמנו קטע של עד דקה (ולשיתוף - עד 15 שניות).")
                     : Lang.T("לא סומן קטע, והווידאו ארוך מדקה - GIF של כל הווידאו יוצא ענק. סמנו על הציר קטע קצר (I ו-O), עד דקה.");
@@ -154,7 +188,7 @@ namespace SubtitleStudio
         {
             for (int k = 0; k < 3; k++)
             {
-                Size d = Fit(_mi, Boxes[k]);
+                Size d = FitCrop(_mi, Boxes[k], _edit.Crop);
                 string sub = Dims(d.Width, d.Height);
                 if (_res[k] != null && _res[k].Ok) sub += "  ·  " + Theme.Ltr(MediaInfo.FormatSize(_res[k].Bytes));
                 else if (k == 0) sub += "  ·  " + Lang.T("לצ׳אט");
@@ -167,18 +201,27 @@ namespace SubtitleStudio
         private void UpdateNote()
         {
             string block = Blocked;
+            // החסימה יכולה לבוא וללכת (חצי מהירות ובומרנג על קטע ארוך) - הכפתורים חוזרים כשהיא הולכת
+            if (!_saved)
+            {
+                _ok.Enabled = block == null;
+                foreach (Btn s in _sizes) s.Enabled = block == null;
+                bool video = _mi != null && _mi.HasVideo && _dur / 1000.0 <= MaxSec;
+                for (int k = 0; k < 4; k++) if (_opts[k] != null) _opts[k].Enabled = video && (k != 3 || HasCues);
+            }
             if (block != null)
             {
                 _view.Message = block;
+                _view.Busy = false;
+                _view.Clear();
+                _view.Invalidate();
                 _note.Text = "";
-                _ok.Enabled = false;
-                foreach (Btn s in _sizes) s.Enabled = false;
             }
             else if (_saved) { /* נקבע ב-Save */ }
             else if (_saveWhenReady) { _note.Text = Lang.T("יישמר ברגע שיהיה מוכן…"); _note.Color = Theme.TextDim; }
-            else if (_dur / 1000.0 > HeavySec)
+            else if (OutSec > HeavySec)
             {
-                _note.Text = Lang.F("{0} - GIF ארוך יוצא כבד. לשיתוף, עדיף עד 15 שניות.", Seconds(_dur));
+                _note.Text = Lang.F("{0} - GIF ארוך יוצא כבד. לשיתוף, עדיף עד 15 שניות.", Seconds((long)(OutSec * 1000)));
                 _note.Color = Theme.Warn;
             }
             else _note.Text = "";
@@ -210,12 +253,13 @@ namespace SubtitleStudio
             string input = _mi.Path;
             long from = _from, dur = _dur;
             int box = Boxes[k], fps = Rates[k];
+            GifEdit edit = _edit.Clone();
             Thread t = new Thread(delegate ()
             {
-                GifMaker.Result r = GifMaker.Make(input, from, dur, box, fps, path,
+                GifMaker.Result r = GifMaker.MakeWith(input, from, dur, box, fps, path,
                     delegate { return gen != _gen || _closing; },
                     delegate (double p) { OnUi(delegate { if (gen == _gen && k == _sel) { _view.Progress = p; _view.Invalidate(); } }); },
-                    new GifOptions());
+                    new GifOptions(), edit);
                 OnUi(delegate { Done(k, gen, r, path); });
             });
             t.IsBackground = true;
@@ -226,7 +270,7 @@ namespace SubtitleStudio
         /// <summary>גדלים שעוד לא נוצרו - ברקע, אחרי שהנבחר מוכן, כדי שליד כל אחד יופיע המשקל האמיתי. רק בקטע קצר.</summary>
         private void StartOthers()
         {
-            if (_saved || _closing || _dur / 1000.0 > HeavySec) return;
+            if (_saved || _closing || OutSec > HeavySec || _view.Cropping) return;
             for (int k = 0; k < 3; k++)
                 if (_made[k] == null && _res[k] == null) { _bgK = k; Start(k, true); return; }
         }
@@ -262,6 +306,230 @@ namespace SubtitleStudio
             StartOthers();
         }
 
+        // ---------- עריכה ----------
+
+        /// <summary>אורך הגיף שייצא (שניות): הקטע, במהירות שנבחרה, ופעמיים בבומרנג.</summary>
+        internal double OutSec { get { return _edit.OutSec(_dur / 1000.0); } }
+
+        internal GifEdit Edit { get { return _edit; } }
+
+        /// <summary>יש כתובית עם טקסט בתוך הקטע.</summary>
+        internal bool HasCues
+        {
+            get
+            {
+                if (_cues == null) return false;
+                long end = _from + _dur;
+                foreach (Cue c in _cues) if (c.End > _from && c.Start < end && !string.IsNullOrEmpty(c.Text) && c.Text.Trim().Length > 0) return true;
+                return false;
+            }
+        }
+
+        /// <summary>ארבעה כרטיסים בשורה: מהירות, כיוון, חיתוך, כתוביות. השם, ומתחתיו הבחירה; כרטיס שאינו ״רגיל״ מודגש, שיראו מה השתנה.</summary>
+        private void Options()
+        {
+            string[] t = { Lang.T("מהירות"), Lang.T("כיוון"), Lang.T("חיתוך מסגרת"), Lang.T("כתוביות") };
+            Ico[] ic = { Ico.Gauge, Ico.ShiftLR, Ico.Grid, Ico.TextIcon };
+            int gap = Theme.S(8), w = (ContentW - gap * 3) / 4, h = Theme.S(52);
+            for (int k = 0; k < 4; k++)
+            {
+                int kk = k;
+                Btn b = new Btn();
+                b.Text = t[k];
+                b.Icon = ic[k];
+                b.Kind = BtnKind.Subtle;
+                b.Sub = "";
+                b.SetBounds(Pad + ContentW - w - k * (w + gap), Y, w, h);
+                b.Click += delegate { OptionClick(kk); };
+                Controls.Add(b);
+                _opts[k] = b;
+            }
+            Y += h + Theme.S(12);
+            RefreshOpts();
+        }
+
+        internal static string SpeedName(double v)
+        {
+            if (Math.Abs(v - 0.5) < 0.01) return Lang.T("חצי מהירות");
+            if (Math.Abs(v - 1.5) < 0.01) return Lang.T("פי 1.5");
+            if (Math.Abs(v - 2) < 0.01) return Lang.T("פי 2");
+            return Lang.T("רגילה");
+        }
+
+        internal static string DirName(int d)
+        {
+            return d == 1 ? Lang.T("הפוך") : d == 2 ? Lang.T("בומרנג") : Lang.T("רגיל");
+        }
+
+        private void RefreshOpts()
+        {
+            if (_opts[0] == null) return;
+            _opts[0].Sub = SpeedName(_edit.Speed);
+            _opts[0].Checked = Math.Abs(_edit.Speed - 1) > 0.01;
+            _opts[1].Sub = DirName(_edit.Direction);
+            _opts[1].Checked = _edit.Direction != 0;
+            bool crop = !_edit.Crop.IsEmpty;
+            _opts[2].Sub = crop ? Dims(FitCrop(_mi, int.MaxValue, _edit.Crop).Width, FitCrop(_mi, int.MaxValue, _edit.Crop).Height) : Lang.T("כל התמונה");
+            _opts[2].Checked = crop;
+            bool has = HasCues;
+            _opts[3].Sub = !has ? Lang.T("אין בקטע") : _subsOn ? Lang.T("בתוך הגיף") : Lang.T("בלי");
+            _opts[3].Checked = _subsOn && has;
+            foreach (Btn b in _opts) b.Invalidate();
+        }
+
+        private void OptionClick(int k)
+        {
+            if (_saved || _view.Cropping) return;
+            if (k == 3) { SetSubs(!_subsOn); return; }
+            List<MenuItem> items = new List<MenuItem>();
+            if (k == 0)
+            {
+                string[] desc = { Lang.T("הילוך איטי"), "", "", Lang.T("מהיר כפליים") };
+                for (int i = 0; i < Speeds.Length; i++)
+                {
+                    double v = Speeds[i];
+                    items.Add(MenuItem.Make(SpeedName(v), desc[i], Math.Abs(_edit.Speed - v) < 0.01 ? Ico.Check : Ico.None,
+                        delegate { SetSpeed(v); }));
+                }
+            }
+            else if (k == 1)
+            {
+                string[] desc = { Lang.T("מההתחלה לסוף"), Lang.T("מהסוף להתחלה"), Lang.T("קדימה ואחורה, בלי סוף") };
+                for (int i = 0; i < 3; i++)
+                {
+                    int d = i;
+                    items.Add(MenuItem.Make(DirName(d), desc[d], _edit.Direction == d ? Ico.Check : Ico.None, delegate { SetDirection(d); }));
+                }
+            }
+            else
+            {
+                items.Add(MenuItem.Make(Lang.T("כל התמונה"), Lang.T("בלי חיתוך"), _edit.Crop.IsEmpty ? Ico.Check : Ico.None, delegate { SetCrop(RectangleF.Empty); }));
+                items.Add(MenuItem.Make(Lang.T("ריבוע"), Theme.Ltr("1:1"), Ico.None, delegate { BeginCrop(1f); }));
+                items.Add(MenuItem.Make(Lang.T("לגובה"), Lang.T("כמו מסך טלפון") + "  ·  " + Theme.Ltr("9:16"), Ico.None, delegate { BeginCrop(9f / 16f); }));
+                items.Add(MenuItem.Make(Lang.T("לרוחב"), Theme.Ltr("16:9"), Ico.None, delegate { BeginCrop(16f / 9f); }));
+                items.Add(MenuItem.Make(Lang.T("חופשי"), Lang.T("גוררים מסגרת על התמונה"), Ico.None, delegate { BeginCrop(0f); }));
+            }
+            PopupMenu m = new PopupMenu(items, 260);
+            m.ShowUnder(_opts[k]);
+        }
+
+        internal void SetSpeed(double v) { if (Math.Abs(_edit.Speed - v) > 0.001) { _edit.Speed = v; Restart(); } }
+        internal void SetDirection(int d) { if (_edit.Direction != d) { _edit.Direction = d; Restart(); } }
+
+        internal void SetSubs(bool on)
+        {
+            if (on && !HasCues) return;
+            if (_subsOn == on) return;
+            _subsOn = on;
+            Restart();
+        }
+
+        internal void SetCrop(RectangleF rel)
+        {
+            RectangleF c = NormalCrop(rel);
+            if (c == _edit.Crop) { RefreshOpts(); return; }
+            _edit.Crop = c;
+            Restart();
+        }
+
+        /// <summary>מסגרת כמעט מלאה = בלי חיתוך; ואחרת בתוך התמונה, ולא פחות מ-8% מכל צלע.</summary>
+        internal static RectangleF NormalCrop(RectangleF r)
+        {
+            if (r.IsEmpty || r.Width <= 0 || r.Height <= 0) return RectangleF.Empty;
+            float x = Math.Max(0, Math.Min(1, r.X)), y = Math.Max(0, Math.Min(1, r.Y));
+            float w = Math.Max(0.08f, Math.Min(1 - x, r.Width)), h = Math.Max(0.08f, Math.Min(1 - y, r.Height));
+            if (w >= 0.995f && h >= 0.995f) return RectangleF.Empty;
+            return new RectangleF(x, y, w, h);
+        }
+
+        /// <summary>המסגרת הגדולה ביותר ביחס <paramref name="aspect"/> (רוחב/גובה בפיקסלים), באמצע התמונה.</summary>
+        internal static RectangleF CenterCrop(MediaInfo mi, float aspect)
+        {
+            float sw = mi != null && mi.Width > 0 ? mi.Width : 16, sh = mi != null && mi.Height > 0 ? mi.Height : 9;
+            if (aspect <= 0) return new RectangleF(0.1f, 0.1f, 0.8f, 0.8f);
+            float w = 1, h = 1;
+            if (sw / sh > aspect) w = aspect * sh / sw;
+            else h = sw / (aspect * sh);
+            return new RectangleF((1 - w) / 2, (1 - h) / 2, w, h);
+        }
+
+        /// <summary>מצב חיתוך: התמונה בתצוגה, ומסגרת שגוררים (בגודל קבוע ביחס, או חופשי). ״סיום״ / Enter - יוצר מחדש; ״ביטול״ / Esc - חוזר.</summary>
+        internal void BeginCrop(float aspect)
+        {
+            if (_view.Poster == null) { LoadPoster(); return; }
+            _cropBefore = _edit.Crop;
+            _view.Source = new Size(_mi.Width > 0 ? _mi.Width : 16, _mi.Height > 0 ? _mi.Height : 9);
+            _view.Aspect = aspect;
+            _view.Crop = aspect > 0 ? CenterCrop(_mi, aspect) : (_edit.Crop.IsEmpty ? CenterCrop(_mi, 0) : _edit.Crop);
+            _view.Cropping = true;
+            _ok.Enabled = false;
+            foreach (Btn b in _sizes) b.Enabled = false;
+            foreach (Btn b in _opts) b.Enabled = false;
+            _view.Focus();
+            _view.Invalidate();
+        }
+
+        private void EndCrop(bool apply)
+        {
+            if (!_view.Cropping) return;
+            _view.Cropping = false;
+            if (apply) { SetCrop(_view.Crop); if (NormalCrop(_view.Crop) == _cropBefore) UpdateNote(); }
+            else { UpdateNote(); _view.Invalidate(); }
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (_view.Cropping)
+            {
+                if (keyData == Keys.Enter) { EndCrop(true); return true; }
+                if (keyData == Keys.Escape) { EndCrop(false); return true; }
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        /// <summary>משהו השתנה בעריכה: כל הגדלים שכבר נוצרו לא נכונים - מוחקים, ויוצרים את הנבחר מחדש.</summary>
+        private void Restart()
+        {
+            _gen++;
+            for (int k = 0; k < 3; k++)
+            {
+                if (_made[k] != null) { try { File.Delete(_made[k]); } catch { } }
+                _made[k] = null;
+                _res[k] = null;
+            }
+            _working = -1;
+            _bgK = -1;
+            PrepareSubs();
+            _view.Crop = _edit.Crop;
+            Refresh3();
+            RefreshOpts();
+            UpdateNote();
+            if (Blocked == null) Start(_sel);
+        }
+
+        /// <summary>הכתוביות של הקטע ל-ASS זמני, **במידות של מה שנחתך** (בלעדי זה libass מותח אותן למסגרת אחרת), בעיצוב שבחלון הראשי.</summary>
+        private void PrepareSubs()
+        {
+            DeleteSubs();
+            if (!_subsOn || !HasCues) { _edit.SubsFile = null; _edit.SubsDir = null; return; }
+            int w = _mi.Width > 0 ? _mi.Width : 1920, h = _mi.Height > 0 ? _mi.Height : 1080;
+            if (!_edit.Crop.IsEmpty) { w = Math.Max(2, (int)(w * _edit.Crop.Width)); h = Math.Max(2, (int)(h * _edit.Crop.Height)); }
+            string dir;
+            try
+            {
+                _edit.SubsFile = Burn.WriteTempAss(_cues, _style ?? new SubStyle(), w, h, _from, out dir);
+                _edit.SubsDir = dir;
+            }
+            catch { _edit.SubsFile = null; _edit.SubsDir = null; }
+        }
+
+        private void DeleteSubs()
+        {
+            if (_edit.SubsFile == null || _edit.SubsDir == null) return;
+            try { File.Delete(Path.Combine(_edit.SubsDir, _edit.SubsFile)); } catch { }
+            _edit.SubsFile = null;
+        }
+
         private void ShowSize(int k)
         {
             GifMaker.Result r = _res[k];
@@ -280,7 +548,7 @@ namespace SubtitleStudio
         {
             string input = _mi.Path;
             long at = _from;
-            Size d = Fit(_mi, 480);
+            Size d = Fit(_mi, 640);
             Thread t = new Thread(delegate ()
             {
                 Bitmap bmp = null;
@@ -344,6 +612,7 @@ namespace SubtitleStudio
             _note.Invalidate();
             if (!SelfVisible(_note)) { _note.Visible = true; Restack(); }
             foreach (Btn s in _sizes) s.Enabled = false;
+            foreach (Btn s in _opts) if (s != null) s.Enabled = false;
             _ok.Text = Lang.T("סגירה");
             _ok.Icon = Ico.Check;
             _ok.Invalidate();
@@ -377,6 +646,7 @@ namespace SubtitleStudio
             // העבודה שרצה מוחקת את הקובץ שלה כשהיא רואה ש-_closing; את המוכנים - כאן
             for (int k = 0; k < 3; k++)
                 if (_made[k] != null) { try { File.Delete(_made[k]); } catch { } _made[k] = null; }
+            DeleteSubs();
         }
     }
 
@@ -388,6 +658,17 @@ namespace SubtitleStudio
         public string Status = "";
         public string Message = "";
         public Bitmap Poster;
+        /// <summary>החלק של התמונה שנחתך (יחסי; ריק - כולה): כך התמונה בזמן היצירה מראה את מה שייצא.</summary>
+        public RectangleF Crop = RectangleF.Empty;
+        /// <summary>מצב חיתוך: התמונה כולה, ומסגרת שגוררים. <see cref="Aspect"/> - רוחב/גובה בפיקסלים של <see cref="Source"/> (0 - חופשי).</summary>
+        public bool Cropping;
+        public float Aspect;
+        public Size Source = new Size(16, 9);
+        public event EventHandler CropDone, CropCancel;
+        private int _drag = -1;                  // 0 הזזה, 1-4 פינה (שמאל-למעלה, ימין-למעלה, ימין-למטה, שמאל-למטה), 5 מסגרת חדשה
+        private PointF _downRel;
+        private RectangleF _startCrop;
+        private RectangleF _pic, _doneR, _cancelR;
         private Image _img;
         private MemoryStream _ms;
         private readonly EventHandler _tick;
@@ -396,7 +677,7 @@ namespace SubtitleStudio
 
         public GifView()
         {
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
             _tick = delegate { try { if (IsHandleCreated && !IsDisposed) BeginInvoke((MethodInvoker)Invalidate); } catch { } };
             // ברק עדין שרץ לאורך הפס - שלא ייראה תקוע
             _anim.Interval = 40;
@@ -457,6 +738,172 @@ namespace SubtitleStudio
             return new RectangleF(box.X + (box.Width - w) / 2, box.Y + (box.Height - h) / 2, w, h);
         }
 
+        // ---------- מצב חיתוך ----------
+
+        private PointF ToRel(Point p)
+        {
+            if (_pic.Width <= 0 || _pic.Height <= 0) return PointF.Empty;
+            return new PointF(Math.Max(0, Math.Min(1, (p.X - _pic.X) / _pic.Width)), Math.Max(0, Math.Min(1, (p.Y - _pic.Y) / _pic.Height)));
+        }
+
+        private RectangleF ToScreen(RectangleF rel)
+        {
+            if (rel.IsEmpty) rel = new RectangleF(0, 0, 1, 1);
+            return new RectangleF(_pic.X + rel.X * _pic.Width, _pic.Y + rel.Y * _pic.Height, rel.Width * _pic.Width, rel.Height * _pic.Height);
+        }
+
+        private int CornerAt(Point p)
+        {
+            RectangleF c = ToScreen(Crop);
+            PointF[] k = { new PointF(c.Left, c.Top), new PointF(c.Right, c.Top), new PointF(c.Right, c.Bottom), new PointF(c.Left, c.Bottom) };
+            float near = Theme.S(14);
+            for (int i = 0; i < 4; i++) if (Math.Abs(p.X - k[i].X) <= near && Math.Abs(p.Y - k[i].Y) <= near) return i + 1;
+            return 0;
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (!Cropping || e.Button != MouseButtons.Left) return;
+            Focus();
+            if (_doneR.Contains(e.Location)) { if (CropDone != null) CropDone(this, EventArgs.Empty); return; }
+            if (_cancelR.Contains(e.Location)) { if (CropCancel != null) CropCancel(this, EventArgs.Empty); return; }
+            _downRel = ToRel(e.Location);
+            _startCrop = Crop.IsEmpty ? new RectangleF(0, 0, 1, 1) : Crop;
+            int corner = CornerAt(e.Location);
+            if (corner > 0) _drag = corner;
+            else if (ToScreen(Crop).Contains(e.Location)) _drag = 0;
+            else if (_pic.Contains(e.Location)) _drag = 5;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (!Cropping) { if (Cursor != Cursors.Default) Cursor = Cursors.Default; return; }
+            if (_drag < 0)
+            {
+                int c = CornerAt(e.Location);
+                Cursor = c == 1 || c == 3 ? Cursors.SizeNWSE : c == 2 || c == 4 ? Cursors.SizeNESW :
+                         ToScreen(Crop).Contains(e.Location) ? Cursors.SizeAll :
+                         _doneR.Contains(e.Location) || _cancelR.Contains(e.Location) ? Cursors.Hand : Cursors.Cross;
+                return;
+            }
+            PointF m = ToRel(e.Location);
+            RectangleF s0 = _startCrop;
+            if (_drag == 0)
+            {
+                float x = Math.Max(0, Math.Min(1 - s0.Width, s0.X + m.X - _downRel.X));
+                float y = Math.Max(0, Math.Min(1 - s0.Height, s0.Y + m.Y - _downRel.Y));
+                Crop = new RectangleF(x, y, s0.Width, s0.Height);
+            }
+            else
+            {
+                // העוגן: הפינה שמול זו שנגררת, או המקום שבו התחילה מסגרת חדשה
+                PointF a = _drag == 1 ? new PointF(s0.Right, s0.Bottom) : _drag == 2 ? new PointF(s0.Left, s0.Bottom) :
+                           _drag == 3 ? new PointF(s0.Left, s0.Top) : _drag == 4 ? new PointF(s0.Right, s0.Top) : _downRel;
+                Crop = Span(a, m);
+            }
+            Invalidate();
+        }
+
+        /// <summary>מסגרת מהעוגן עד העכבר - ביחס הקבוע אם יש, בתוך התמונה, ולא פחות מ-8%.</summary>
+        private RectangleF Span(PointF a, PointF m)
+        {
+            float w = Math.Abs(m.X - a.X), h = Math.Abs(m.Y - a.Y);
+            float maxW = m.X >= a.X ? 1 - a.X : a.X, maxH = m.Y >= a.Y ? 1 - a.Y : a.Y;
+            const float min = 0.08f;
+            if (Aspect > 0)
+            {
+                float k = Aspect * Source.Height / (float)Source.Width;     // רוחב/גובה ביחידות יחסיות
+                w = Math.Max(w, h * k);
+                w = Math.Min(w, Math.Min(maxW, maxH * k));
+                w = Math.Max(w, Math.Min(min, Math.Min(maxW, maxH * k)));
+                h = w / k;
+            }
+            else
+            {
+                w = Math.Min(maxW, Math.Max(min, w));
+                h = Math.Min(maxH, Math.Max(min, h));
+            }
+            float x = m.X >= a.X ? a.X : a.X - w, y = m.Y >= a.Y ? a.Y : a.Y - h;
+            return new RectangleF(x, y, w, h);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            _drag = -1;
+        }
+
+        protected override void OnMouseDoubleClick(MouseEventArgs e)
+        {
+            base.OnMouseDoubleClick(e);
+            if (Cropping && ToScreen(Crop).Contains(e.Location) && CropDone != null) CropDone(this, EventArgs.Empty);
+        }
+
+        /// <summary>כפתור מצויר על התמונה (״סיום״ / ״ביטול״) - מחזיר את המלבן שלו.</summary>
+        private RectangleF Pill(Graphics g, string text, float right, float y, bool primary)
+        {
+            Size ts = TextRenderer.MeasureText(text, Theme.UiBold, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding);
+            float h = Theme.S(32), w = ts.Width + Theme.S(32);
+            RectangleF r = new RectangleF(right - w, y, w, h);
+            using (GraphicsPath p = Theme.RoundRect(r, h / 2))
+            using (SolidBrush b = new SolidBrush(primary ? Theme.Accent : Color.FromArgb(215, 24, 26, 32)))
+                g.FillPath(b, p);
+            Theme.Str(g, text, Theme.UiBold, Color.White, r, Theme.SfCenter);
+            return r;
+        }
+
+        private void PaintCrop(Graphics g)
+        {
+            RectangleF c = ToScreen(Crop);
+            // מחוץ למסגרת - כהה; המסגרת, קווי שליש דקים, ופינות
+            using (SolidBrush dim = new SolidBrush(Color.FromArgb(150, 0, 0, 0)))
+            {
+                g.FillRectangle(dim, _pic.X, _pic.Y, _pic.Width, c.Top - _pic.Y);
+                g.FillRectangle(dim, _pic.X, c.Bottom, _pic.Width, _pic.Bottom - c.Bottom);
+                g.FillRectangle(dim, _pic.X, c.Top, c.Left - _pic.X, c.Height);
+                g.FillRectangle(dim, c.Right, c.Top, _pic.Right - c.Right, c.Height);
+            }
+            using (Pen thin = new Pen(Color.FromArgb(90, 255, 255, 255), 1f))
+                for (int i = 1; i < 3; i++)
+                {
+                    g.DrawLine(thin, c.Left + c.Width * i / 3, c.Top, c.Left + c.Width * i / 3, c.Bottom);
+                    g.DrawLine(thin, c.Left, c.Top + c.Height * i / 3, c.Right, c.Top + c.Height * i / 3);
+                }
+            using (Pen border = new Pen(Color.White, Theme.S(2)))
+                g.DrawRectangle(border, c.X, c.Y, c.Width, c.Height);
+            float hs = Theme.S(10);
+            using (SolidBrush hb = new SolidBrush(Color.White))
+                foreach (PointF k in new PointF[] { new PointF(c.Left, c.Top), new PointF(c.Right, c.Top), new PointF(c.Right, c.Bottom), new PointF(c.Left, c.Bottom) })
+                    g.FillRectangle(hb, k.X - hs / 2, k.Y - hs / 2, hs, hs);
+            // למעלה - מה עושים; למטה - סיום וביטול
+            string tip = Lang.T("גוררים את המסגרת או את הפינות");
+            Size ts = TextRenderer.MeasureText(tip, Theme.Small, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding);
+            RectangleF tr = new RectangleF((Width - ts.Width - Theme.S(24)) / 2f, Theme.S(16), ts.Width + Theme.S(24), Theme.S(26));
+            using (GraphicsPath p = Theme.RoundRect(tr, tr.Height / 2))
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(200, 18, 20, 26)))
+                g.FillPath(b, p);
+            Theme.Str(g, tip, Theme.Small, Color.White, tr, Theme.SfCenter);
+            float y = Height - Theme.S(32) - Theme.S(18);
+            float gap = Theme.S(8);
+            // ״סיום״ בצד של הקריאה (מימין בעברית), ״ביטול״ לידו
+            string done = Lang.T("סיום"), cancel = Lang.T("ביטול");
+            float wd = TextRenderer.MeasureText(done, Theme.UiBold, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding).Width + Theme.S(32);
+            float wc = TextRenderer.MeasureText(cancel, Theme.UiBold, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding).Width + Theme.S(32);
+            float left = (Width - wd - wc - gap) / 2f;
+            if (Lang.Rtl)
+            {
+                _cancelR = Pill(g, cancel, left + wc, y, false);
+                _doneR = Pill(g, done, left + wc + gap + wd, y, true);
+            }
+            else
+            {
+                _doneR = Pill(g, done, left + wd, y, true);
+                _cancelR = Pill(g, cancel, left + wd + gap + wc, y, false);
+            }
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
@@ -464,24 +911,32 @@ namespace SubtitleStudio
             RectangleF r = new RectangleF(0, 0, Width - 1, Height - 1);
             float rad = Theme.S(12);
             Theme.FillRound(g, r, rad, Theme.Dark ? Color.FromArgb(0x10, 0x12, 0x16) : Color.FromArgb(0xE6, 0xEA, 0xF0));
-            Image show = _img != null && !Busy ? _img : Poster;
+            Image show = _img != null && !Busy && !Cropping ? _img : Poster;
             if (show != null)
             {
                 if (show == _img) ImageAnimator.UpdateFrames(_img);
-                RectangleF pic = FitIn(show.Size, RectangleF.Inflate(r, -Theme.S(10), -Theme.S(10)));
+                // התמונה הראשונה (בזמן היצירה) - רק החלק שנחתך, כמו שייצא; בחיתוך - כולה
+                bool part = show == Poster && !Cropping && !Crop.IsEmpty;
+                RectangleF src = part
+                    ? new RectangleF(Crop.X * show.Width, Crop.Y * show.Height, Crop.Width * show.Width, Crop.Height * show.Height)
+                    : new RectangleF(0, 0, show.Width, show.Height);
+                RectangleF pic = FitIn(new Size(Math.Max(1, (int)src.Width), Math.Max(1, (int)src.Height)), RectangleF.Inflate(r, -Theme.S(10), -Theme.S(10)));
+                if (show == Poster) _pic = pic;
                 using (GraphicsPath clip = Theme.RoundRect(pic, Theme.S(6)))
                 {
                     GraphicsState st = g.Save();
                     g.SetClip(clip);
                     // הגדלה בפיקסלים חדים: גיף קטן נראה כמו שהוא, לא מרוח
-                    g.InterpolationMode = pic.Width >= show.Width ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBicubic;
+                    g.InterpolationMode = pic.Width >= src.Width ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBicubic;
                     g.PixelOffsetMode = PixelOffsetMode.Half;
                     // **מעומעם מראש, פיקסל-פיקסל:** מילוי חצי-שקוף מעל התמונה, וגם ColorMatrix, השאירו נקודות לבנות בקצוות חדים
                     // (פנים, שיער) - נמצא בצילום, הגדלה פי 4. התמונה הרגילה בלי עמעום - נקייה, אז מעמעמים עותק ומציירים אותו כרגיל
-                    g.DrawImage(Busy && show == Poster ? Dimmed() : show, pic);
+                    g.DrawImage(Busy && show == Poster && !Cropping ? Dimmed() : show, pic, src, GraphicsUnit.Pixel);
                     g.Restore(st);
                 }
+                if (Cropping && show == Poster) PaintCrop(g);
             }
+            if (Cropping) { Theme.DrawRound(g, r, rad, Theme.BorderSoft, 1f); return; }
             if (Busy)
             {
                 float bw = Math.Min(Width * 0.5f, Theme.S(260)), bh = Theme.S(6);
