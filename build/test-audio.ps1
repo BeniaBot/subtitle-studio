@@ -53,15 +53,15 @@ function UF($t, $m) { $a = New-Object object[] 2; $a[0] = $t.psobject.BaseObject
 Write-Host 'אילו כלים יש לקובץ קול'
 $mp3 = Probe (Join-Path $dir 'a.mp3'); $vid = Probe (Join-Path $dir 'v.mp4'); $mute = Probe (Join-Path $dir 'mute.mp4')
 $fitA = @($tools | Where-Object { -not (UF $_ $mp3) } | ForEach-Object { $_.Name })
-$need = 'הכנה לשליחה בוואטסאפ', 'התאמה לגודל קובץ מבוקש', 'דחיסה - הקטנת נפח הקובץ', 'המרת פורמט', 'שינוי מהירות', 'חיבור שני קבצים', 'דהייה בהתחלה ובסוף', 'היפוך לאחור (ריוורס)', 'שינוי עוצמת השמע', 'ניקוי רעש רקע מהקול', 'איזון עוצמה אוטומטי', 'הוספת מוזיקת רקע', 'בחירת ערוץ שמע'
-Check 'כל 13 הכלים שעובדים על קול פתוחים לקובץ קול (עד 0.8.47 הקטנה, דחיסה, וואטסאפ, דהייה וחיבור - כבויים או נכשלים)' ($fitA.Count -eq 13 -and @($need | Where-Object { $fitA -notcontains $_ }).Count -eq 0) ($fitA -join ' | ')
+$need = 'הקטנת הקובץ', 'הכנה לשליחה בוואטסאפ', 'התאמה לגודל קובץ מבוקש', 'דחיסה - הקטנת נפח הקובץ', 'המרת פורמט', 'שינוי מהירות', 'חיבור שני קבצים', 'דהייה בהתחלה ובסוף', 'היפוך לאחור (ריוורס)', 'שינוי עוצמת השמע', 'ניקוי רעש רקע מהקול', 'איזון עוצמה אוטומטי', 'הוספת מוזיקת רקע', 'בחירת ערוץ שמע'
+Check 'כל 14 הכלים שעובדים על קול פתוחים לקובץ קול (עד 0.8.47 הקטנה, דחיסה, וואטסאפ, דהייה וחיבור - כבויים או נכשלים; מ-1.12.2026 גם ״הקטנת הקובץ״ שמאחד שלושה)' ($fitA.Count -eq 14 -and @($need | Where-Object { $fitA -notcontains $_ }).Count -eq 0) ($fitA -join ' | ')
 Check 'כלי של תמונה שנפתח ישירות על קול (תפריט, עוזר): הסבר, לא ריצה שנכשלת' ((UF (ToolNamed 'שינוי רזולוציה') $mp3) -match 'תמונה') ''
 Check 'בסרט - כל 20 הכלים; בסרט בלי קול - כלי הקול אומרים שאין קול' (@($tools | Where-Object { (UF $_ $vid) }).Count -eq 0 -and (UF (ToolNamed 'שינוי עוצמת השמע') $mute) -match 'אין קול') ''
 $td = NewOf 'ToolsDlg' @($null, $mp3, [int64]-1, [int64]-1, [int64]0)
 function AllBtns($c) { foreach ($x in $c.Controls) { if ($x.GetType().Name -eq 'Btn') { $x }; AllBtns $x } }
 $btns = @(AllBtns $td | Where-Object { $_.Sub })
 $badT = @($btns | Where-Object { ($_.Text + ' ' + $_.Sub).Replace('וידאו או קול', '') -match 'סרט|וידאו' } | ForEach-Object { $_.Text + ' - ' + $_.Sub })
-Check 'חלון הכלים על קובץ קול: 13 כפתורים, כולם פעילים, ואף אחד לא מדבר על ״הסרט״' ($btns.Count -eq 13 -and @($btns | Where-Object { -not $_.Enabled }).Count -eq 0 -and $badT.Count -eq 0) ("n=" + $btns.Count + ' ' + ($badT -join ' | '))
+Check '״כלים נוספים״ על קובץ קול: 9 כפתורים (ההקטנה וההמרה עברו לתפריט ״כלים״), כולם פעילים, ואף אחד לא מדבר על ״הסרט״' ($btns.Count -eq 9 -and @($btns | Where-Object { -not $_.Enabled }).Count -eq 0 -and $badT.Count -eq 0) ("n=" + $btns.Count + ' ' + ($badT -join ' | '))
 $td.Dispose()
 
 # ---- כל כלי, על כל סוג, בכל אפשרות ----
@@ -71,6 +71,23 @@ foreach ($f in 'a.mp3', 'a.m4a', 'a.wav', 'a.flac', 'a.opus', 'a.ogg', 'a.wma', 
     $p = Join-Path $dir $f; $mi = Probe $p; $dur = $mi.DurationSec
     foreach ($tool in $tools) {
         if ((UF $tool $mi)) { continue }
+        if ($null -ne $tool.Modes) { continue }                 # ״הקטנת הקובץ״ - הדרכים שלו ברשימה, כל אחת ככלי
+        # ״המרת פורמט״ (חלון משלו, 1.12.2026): כל פורמט קול, ״כמו המקור״ (ואם זה הפורמט של הקובץ - ״קטנה״), דרך ConvertPlan כמו שהחלון בונה
+        if ($null -ne $tool.OwnDialog) {
+            foreach ($ce in (TY 'ConvertPlan').GetField('AudioExts', $ST).GetValue($null)) {
+                $q = if ([IO.Path]::GetExtension($p) -eq $ce -and $ce -ne '.wav' -and $ce -ne '.flac') { 3 } elseif ([IO.Path]::GetExtension($p) -eq $ce) { -1 } else { 0 }
+                if ($q -lt 0) { continue }
+                $o = Join-Path $dir ('o' + $runs + $ce)
+                $ca = (TY 'ConvertPlan').GetMethod('Audio', $ST).Invoke($null, @($mi, [string]$ce, [int]$q, [long]-1, [long]-1, [string]$o))
+                $job = [Activator]::CreateInstance((TY 'FfJob')); $job.Args = $ca; $job.OutputPath = $o; $job.TotalMs = $mi.DurationMs
+                $runs++
+                $err = RunJob $job
+                $mo = if (-not $err -and (Test-Path $o)) { Probe $o } else { $null }
+                if ($err -or $mo -eq $null -or -not $mo.HasAudio -or $mo.HasVideo -or [Math]::Abs($mo.DurationSec - $dur) -gt 0.7) { $bad += ($f + ' / ' + $tool.Name + ' ' + $ce + ': ' + $(if ($err) { $err } elseif ($mo) { 'dur ' + $mo.DurationSec + ' video ' + $mo.HasVideo } else { 'no output' })) }
+                if (Test-Path $o) { Remove-Item $o -Force }
+            }
+            continue
+        }
         $n = 1
         $d0 = NewOf 'ToolRunDlg' @($null, $tool, $mi, [int64]-1, [int64]-1, [int64]0); $cb = Fld $d0 '_combo'; if ($cb) { $n = $cb.Items.Count }; $d0.Dispose()
         if ($tool.Name -match 'גודל קובץ') { $n = 3 }
@@ -123,18 +140,18 @@ $dW = NewOf 'ToolRunDlg' @($null, (ToolNamed 'התאמה לגודל קובץ מ�
 Check 'הקטנה: שם עם ‎.wav שהוקלד ביד - נשמר דחוס' ([IO.Path]::GetExtension($dW.GetType().GetMethod('FinalPath', $IN).Invoke($dW, @('C:\x\y.wav'))) -eq '.mp3') ''
 $dW.Dispose()
 
-# ---- המרת פורמט ----
+# ---- המרת פורמט (חלון משלו מ-1.12.2026; הפקודות לכל סוג - test-convert) ----
 Write-Host 'המרת פורמט'
-$conv = ToolNamed 'המרת פורמט'
-$dc = NewOf 'ToolRunDlg' @($null, $conv, $mp3, [int64]-1, [int64]-1, [int64]0); $cb = Fld $dc '_combo'
-$names = @(0..($cb.Items.Count - 1) | ForEach-Object { '' + $cb.Items[$_] }) -join ' | '
-Check 'קובץ קול: MP3, ‏M4A, ‏WAV, ‏FLAC ו-OGG - לא MP4 ו-MKV; ונפתח על פורמט אחר מהמקור' ($cb.Items.Count -eq 5 -and $names -match 'MP3' -and $names -match 'FLAC' -and $names -notmatch 'MP4|MKV' -and $cb.SelectedIndex -eq 1) ($names + ' sel=' + $cb.SelectedIndex)
+function NewConvA($m) { $d = [Activator]::CreateInstance((TY 'ConvertDlg'), $IN -bor [Reflection.BindingFlags]::CreateInstance, $null, @($null, $m, [long]-1, [long]-1, [int]-1), $null); [void]$d.Handle; return $d }
+$dc = NewConvA $mp3
+$fm = @((Fld $dc '_fmts') | ForEach-Object { $_.Text }) -join ','
+Check 'קובץ קול: בלי ״וידאו או קול״, שישה פורמטי קול (לא MP4 ו-MKV), ונפתח על פורמט אחר מהמקור' ($null -eq (Fld $dc '_kinds')[0] -and $fm -eq 'MP3,M4A,WAV,FLAC,OGG,OPUS' -and $dc.GetType().GetProperty('Ext', $IN).GetValue($dc, $null) -ne '.mp3') $fm
 $dc.Dispose()
-$dv = NewOf 'ToolRunDlg' @($null, $conv, $vid, [int64]-1, [int64]-1, [int64]0); $cbv = Fld $dv '_combo'
-Check 'בסרט - האפשרויות של סרט, כמו קודם' ($cbv.Items.Count -eq 3 -and ('' + $cbv.Items[0]) -match 'MP4') ''
+$dv = NewConvA $vid
+Check 'בסרט - קודם ״וידאו״, עם פורמטים של וידאו' ((Fld $dv '_kinds')[0].Checked -and ((Fld $dv '_fmts')[0].Text -eq 'MP4')) ''
 $dv.Dispose()
-$mAac = Probe (Join-Path $dir 'a.m4a'); $cx2 = [Activator]::CreateInstance((TY 'ToolCtx')); $cx2.Mi = $mAac; $cx2.In = $mAac.Path; $cx2.Out = (Join-Path $dir 'y.m4a'); $cx2.Opt = 1
-Check 'AAC ל-M4A - מועתק, בלי קידוד נוסף' ($conv.Build.Invoke($cx2) -match '-c:a copy') ''
+$mAac = Probe (Join-Path $dir 'a.m4a')
+Check 'AAC ל-M4A - מועתק, בלי קידוד נוסף' (((TY 'ConvertPlan').GetMethod('AudioCodec', $ST).Invoke($null, @($mAac, [string]'.m4a', [int]0, $false))) -match '-c:a copy') ''
 
 # ---- קובץ נוסף ----
 Write-Host 'קובץ נוסף שלא מתאים'

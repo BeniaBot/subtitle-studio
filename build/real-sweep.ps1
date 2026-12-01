@@ -9,7 +9,8 @@
 #   real-sweep.ps1 -List files.txt [-Tools] [-Out dir] [-Ffmpeg path]
 # ‏-Tools מריץ גם את כל כלי המדיה על כל קובץ (איטי). הפלט: שורה לכל בדיקה,
 # ‏OK או BAD עם הסבר, וקבצים ב-D:\Claude\_ss-sweep (ליד המאגר, לא ב-C: סבב אחד הגיע ל-9GB). מקור לא נכתב לעולם.
-param([Parameter(Mandatory = $true)][string]$List, [switch]$Tools, [string]$Out = '', [string]$Ffmpeg = '')
+param([Parameter(Mandatory = $true)][string]$List, [switch]$Tools, [string]$Out = '', [string]$Ffmpeg = '', [string]$Match = '')
+# ‏-Match ״המרת|GIF״ (1.12.2026): רק הכלים שהשם שלהם מתאים, בלי שאר השלבים (פס קול, צריבה, חיתוך) - לבדיקה ממוקדת של כלי אחד
 $ErrorActionPreference = 'Stop'
 $env:SUBSTUDIO_TEST = '1'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -100,7 +101,7 @@ foreach ($f in $files) {
     if ($dur -le 0) { continue }
 
     # ---- פס הקול ----
-    if ($mi.HasAudio) {
+    if ($mi.HasAudio -and -not $Match) {
         $wf = NewOf 'Waveform' @()
         $wf.Build($f, [long]$mi.DurationMs)
         $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -122,7 +123,7 @@ foreach ($f in $files) {
 
     # מעל 1080p הצריבה איטית פי 5 מהזמן האמיתי (נמדד: 804 שניות לקליפ 4K של 142) - לא בכל סבב
     $big = $mi.Width * $mi.Height -gt 2200000
-    if ($vid -and $dur -le 400 -and -not $big) {
+    if ($vid -and $dur -le 400 -and -not $big -and -not $Match) {
         # ---- צריבה ----
         $dlg = NewOf 'ExportVideoDlg' @($null, $doc, $mi, $style, [long]-1, [long]-1)
         $o = Join-Path $Out ($tag + '-burn.mp4')
@@ -145,7 +146,7 @@ foreach ($f in $files) {
         }
     }
 
-    if (-not $vid -and $mi.HasAudio -and $dur -le 400) {
+    if (-not $vid -and $mi.HasAudio -and $dur -le 400 -and -not $Match) {
         # ---- קובץ קול: סרט עם הכתוביות על רקע (0.8.48; עד אז הצריבה נכשלה) ----
         $dlg = NewOf 'ExportVideoDlg' @($null, $doc, $mi, $style, [long]-1, [long]-1)
         $cbg = $dlg.GetType().GetField('_bg', $IN).GetValue($dlg)
@@ -168,7 +169,7 @@ foreach ($f in $files) {
         $dlg.Dispose()
     }
 
-    if ($vid) {
+    if ($vid -and -not $Match) {
         # ---- ערוץ כתוביות נפרד, ל-MP4 ול-MKV ----
         foreach ($ext in '.mp4', '.mkv') {
             $dlg = NewOf 'ExportVideoDlg' @($null, $doc, $mi, $style, [long]-1, [long]-1)
@@ -192,7 +193,7 @@ foreach ($f in $files) {
 
     # ---- חיתוך: חלון הקטעים. העבודה נבנית כמו ש-CutDlg.OnOk בונה אותה (CutPlan.Kept/FinalPath/BuildJob) ----
     # לשמור קטע (מהיר ומדויק), להסיר קטע, ושני קטעים לשמירה עם הסרה בתוך הראשון. קובץ קול - תמיד העתקה, באותו פורמט.
-    if ($dur -le 400 -and -not $big) {
+    if ($dur -le 400 -and -not $big -and -not $Match) {
         $D = [long]$mi.DurationMs
         $a = [long]($D * 0.3); $b = [long]($D * 0.3 + [Math]::Min(8000, $D / 4))
         $c0 = [long]($D * 0.6); $c1 = [long]($D * 0.6 + [Math]::Min(6000, $D / 5))
@@ -236,6 +237,61 @@ foreach ($f in $files) {
             $ti++
             $tn = $tool.Name
             if ($tool.NeedsVideo -and -not $vid) { continue }
+            if ($Match -and $tn -notmatch $Match) { continue }
+            # כלי עם דרכים (״הקטנת הקובץ״) - הדרכים עצמן ברשימה, כל אחת נבדקת ככלי
+            if ($null -ne $tool.Modes) { continue }
+            # ״המרת פורמט״ - חלון משלו (1.12.2026): **כל פורמט** - וידאו (מהיר כשאפשר, והמרה מלאה) ורק הקול (כמו המקור, וקטן; בסרטון - על
+            # הקטע המסומן), דרך BuildJob של החלון; ובודקים מה יצא: הקודק, האורך, הערוצים, ושקובץ קול לא נהיה ״סרט״
+            if ($tn -eq (TY 'Lang').GetMethod('T', $ST, $null, [Type[]]@([string]), $null).Invoke($null, @('המרת פורמט'))) {
+                $cases = New-Object System.Collections.ArrayList
+                if ($vid) { for ($fi = 0; $fi -lt 6; $fi++) { [void]$cases.Add(@($false, $fi, 0)); [void]$cases.Add(@($false, $fi, 1)) } }
+                if ($mi.HasAudio) { for ($fi = 0; $fi -lt 6; $fi++) { [void]$cases.Add(@($true, $fi, 0)); [void]$cases.Add(@($true, $fi, 3)) } }
+                $vExpect = @('h264', '', 'vp9', 'h264', 'mpeg4', 'wmv2'); $aExpect = @('mp3', 'aac|alac', 'pcm_s16le', 'flac', 'vorbis|opus', 'opus')
+                $seen = @{}
+                foreach ($cs in $cases) {
+                    $cd = NewOf 'ConvertDlg' @($null, $mi, $a, $b, [int]-1)
+                    [void]$cd.GetType().GetMethod('Pick', $IN).Invoke($cd, @([bool]$cs[0], [int]$cs[1]))
+                    $q = $cd.GetType().GetField('_qual', $IN).GetValue($cd)
+                    $qv = [Windows.Forms.Control].GetMethod('GetState', $IN)
+                    $qOn = [bool]$qv.Invoke($q, @([int]2))
+                    if (-not $cs[0] -and -not $qOn -and $cs[2] -eq 0) { $cd.Dispose(); continue }        # אי אפשר להעתיק - רק המרה מלאה
+                    if ($qOn -and $q.Items.Count -gt $cs[2]) { $q.SelectedIndex = [int]$cs[2] }
+                    $ext = [string]$cd.GetType().GetProperty('Ext', $IN).GetValue($cd, $null)
+                    $copy = [bool]$cd.GetType().GetProperty('Copy', $IN).GetValue($cd, $null)
+                    $key = "$($cs[0])$ext$copy$($cs[2])"; if ($seen[$key]) { $cd.Dispose(); continue }; $seen[$key] = 1
+                    $label = 'convert ' + $(if ($cs[0]) { 'audio' } else { 'video' }) + ' ' + $ext + $(if ($cs[0]) { ' q' + $cs[2] } elseif ($copy) { ' copy' } else { ' full' })
+                    $blocked = $cd.GetType().GetProperty('Blocked', $IN).GetValue($cd, $null)
+                    if ($blocked) { Rep $name $label ((-not $vid) -and $blocked -match 'כבר') ('blocked: ' + $blocked); $cd.Dispose(); continue }
+                    $ranged = [bool]$cd.GetType().GetProperty('RangeOn', $IN).GetValue($cd, $null)
+                    $o = Join-Path $Out ($tag + '-conv-' + $(if ($cs[0]) { 'a' } else { 'v' }) + $cs[2] + $ext)
+                    $job = $cd.GetType().GetMethod('BuildJob', $IN).Invoke($cd, @([string]$o)); $cd.Dispose()
+                    $sw = [Diagnostics.Stopwatch]::StartNew(); $err = RunJob $job
+                    if ($err) { Rep $name $label $false $err; continue }
+                    if (-not (Test-Path $o) -or (Get-Item $o).Length -lt 100) { Rep $name $label $false 'no output'; continue }
+                    $mo = Probe $o
+                    $vs = @(Streams $mo 'video'); $as = @(Streams $mo 'audio')
+                    $ratio = (Get-Item $o).Length / [double](Get-Item $f).Length
+                    $want = if ($ranged) { ($b - $a) / 1000.0 } else { $dur }
+                    $good = Near $mo.DurationSec $want ([Math]::Max(1.0, $want * 0.03))
+                    $note = ('{0:0.0}s  dur {1:0.00} want {2:0.00}  v{3} a{4}  {5}  x{6:0.00}  {7}' -f $sw.Elapsed.TotalSeconds, $mo.DurationSec, $want, $vs.Count, $as.Count,
+                             (($vs + $as | ForEach-Object { $_.Codec }) -join '/'), $ratio, [IO.Path]::GetFileName($o))
+                    if (-not $good) { $note += '  !duration' }
+                    if ($cs[0]) {
+                        # רק הקול: בלי תמונה של ממש (עטיפה מותרת - תמונה אחת), והקודק של הפורמט
+                        if ($mo.HasVideo) { $good = $false; $note += '  !has-video' }
+                        if ($as.Count -lt 1 -or ($as[0].Codec -notmatch ('^(' + $aExpect[$cs[1]] + ')$') -and -not ($cs[2] -eq 0 -and $as[0].Codec -eq (Streams $mi 'audio')[0].Codec))) { $good = $false; $note += '  !codec' }
+                        if ($cs[2] -eq 4 -and $as[0].Channels -ne 1) { $good = $false; $note += '  !not-mono' }
+                    } else {
+                        if ($vs.Count -lt 1) { $good = $false; $note += '  !no-video' }
+                        elseif (-not $copy -and $vExpect[$cs[1]] -and $vs[0].Codec -ne $vExpect[$cs[1]]) { $good = $false; $note += '  !codec' }
+                        elseif ($copy -and $vs[0].Codec -ne (Streams $mi 'video')[0].Codec) { $good = $false; $note += '  !copy-codec' }
+                        if ($mi.HasAudio -and $as.Count -lt 1) { $good = $false; $note += '  !lost-audio' }
+                        if ($vs.Count -ge 1 -and ($vs[0].Width -ne $mi.Width -or $vs[0].Height -ne $mi.Height)) { $note += ('  size {0}x{1}' -f $vs[0].Width, $vs[0].Height) }
+                    }
+                    Rep $name $label $good $note
+                }
+                continue
+            }
             # ״יצירת GIF״ - חלון משלו (1.12.2026): כאן הקוד שהוא מריץ (GifMaker), בגודל הבינוני, על הקטע; ובודקים שנפתח בחזרה
             if ($null -ne $tool.OwnDialog) {
                 $go = Join-Path $Out ($tag + '-tool' + $ti + '.gif')

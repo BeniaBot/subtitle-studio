@@ -115,8 +115,18 @@ function GifSample([string]$state)
     $gt = TY 'GifDlg'
     $a = [int64]1000; $b = [int64]$(if ($state -eq 'long') { 76000 } else { 6000 })
     if ($state -ne 'long' -and $mi.DurationMs -lt $b) { $b = [int64]$mi.DurationMs }
-    $d = NewOf 'GifDlg' @($null, $mi, $a, $b)
+    # ״edited״ (1.12.2026): פי 2, בומרנג, ריבוע, וכתוביות בתוך הגיף; ״crop״ - מצב החיתוך על התמונה
+    $d = NewOf 'GifDlg' @($null, $mi, $a, $b, $dcues, $style)
     if ($state -eq 'long') { return $d }
+    $edit = $gt.GetProperty('Edit', $IN).GetValue($d)
+    if ($state -eq 'edited')
+    {
+        $edit.Speed = [double]2; $edit.Direction = 2
+        $edit.Crop = $gt.GetMethod('CenterCrop', $ST).Invoke($null, @($mi, [float]1))
+        $gt.GetField('_subsOn', $IN).SetValue($d, $true)
+        [void]$gt.GetMethod('PrepareSubs', $IN).Invoke($d, @())
+        [void]$gt.GetMethod('RefreshOpts', $IN).Invoke($d, @())
+    }
     $view = $gt.GetField('_view', $IN).GetValue($d)
     $fit = $gt.GetMethod('Fit', $ST).Invoke($null, @($mi, [int]480))
     $view.Poster = (TY 'FrameGrabber').GetMethod('Grab', $ST, $null, [Type[]]@([string], [long], [int], [int]), $null).Invoke($null, @([string]$media, [long]$(if ($a -gt 0) { $a } else { 0 }), [int]($fit.Width -band -2), [int]($fit.Height -band -2)))
@@ -132,11 +142,13 @@ function GifSample([string]$state)
     for ($k = 0; $k -lt 3; $k++)
     {
         $p = Join-Path $env:TEMP ("ss-shot-gif-$k.gif")
-        $r = (TY 'GifMaker').GetMethod('Make', $ST).Invoke($null, @([string]$media, $from, $dur, [int]$boxes[$k], [int]$rates[$k], [string]$p, $null, $null, [Activator]::CreateInstance((TY 'GifOptions'))))
+        $r = (TY 'GifMaker').GetMethod('MakeWith', $ST).Invoke($null, @([string]$media, $from, $dur, [int]$boxes[$k], [int]$rates[$k], [string]$p, $null, $null, [Activator]::CreateInstance((TY 'GifOptions')), $edit))
         $res[$k] = $r; if ($r.Ok) { $made[$k] = $p }
     }
     [void]$gt.GetMethod('ShowSize', $IN).Invoke($d, @([int]1))
     [void]$gt.GetMethod('Refresh3', $IN).Invoke($d, @())
+    if ($state -eq 'edited') { $gt.GetField('_view', $IN).GetValue($d).Crop = $edit.Crop; [void]$gt.GetMethod('UpdateNote', $IN).Invoke($d, @()) }
+    if ($state -eq 'crop') { [void]$gt.GetMethod('BeginCrop', $IN).Invoke($d, @([float]1)) }
     if ($state -eq 'saved')
     {
         $gt.GetField('_out', $IN).GetValue($d).Text = (Join-Path $env:TEMP 'ss-shot-saved.gif')
@@ -150,13 +162,23 @@ $forms = @(
     @{ n = 'GifBusy';     make = { GifSample 'busy' } },
     @{ n = 'GifSaved';    make = { GifSample 'saved' } },
     @{ n = 'GifLong';     make = { GifSample 'long' } },
+    @{ n = 'GifEdited';   make = { GifSample 'edited' } },
+    @{ n = 'GifCrop';     make = { GifSample 'crop' } },
     @{ n = 'Settings';   make = { NewOf 'SettingsDlg' @((MainWith 1200 800 $false)) } },
     @{ n = 'Dictionary';  make = { NewOf 'DictDlg' @() } },
     @{ n = 'AiPerms';     make = { NewOf 'AiPermsDlg' @() } },
     @{ n = 'About';       make = { NewOf 'AboutDlg' @() } },
     @{ n = 'Export';      make = { NewOf 'ExportVideoDlg' @($null, $doc, $mi, $style, [int64]-1, [int64]-1) } },
     @{ n = 'Tools';       make = { NewOf 'ToolsDlg' @($null, $mi, [int64]-1, [int64]-1, [int64]0) } },
-    @{ n = 'FitSize';     make = { NewOf 'ToolRunDlg' @($null, (ToolNamed 'התאמה לגודל קובץ מבוקש'), $mi, [int64]-1, [int64]-1, [int64]0) } },
+    # ״הקטנת הקובץ״ (1.12.2026): שלוש דרכים בחלון אחד - כל אחת בצילום משלה; ״FitSize״ - כמו שנפתח בשם הישן
+    @{ n = 'FitSize';     make = { (TY 'ToolsDlg').GetMethod('Open', $ST).Invoke($null, @($null, (ToolNamed 'התאמה לגודל קובץ מבוקש'), $mi, [int64]-1, [int64]-1, [int64]0)) } },
+    @{ n = 'Shrink0';     make = { (TY 'ToolsDlg').GetMethod('OpenAt', $ST).Invoke($null, @($null, (ToolNamed 'הקטנת הקובץ'), $mi, [int64]-1, [int64]-1, [int64]0, [int]0)) } },
+    @{ n = 'Shrink2';     make = { (TY 'ToolsDlg').GetMethod('OpenAt', $ST).Invoke($null, @($null, (ToolNamed 'הקטנת הקובץ'), $mi, [int64]-1, [int64]-1, [int64]0, [int]2)) } },
+    # ״המרת פורמט״: וידאו, ורק הקול עם קטע מסומן
+    @{ n = 'Convert';     make = { NewOf 'ConvertDlg' @($null, $mi, [int64]-1, [int64]-1, [int]-1) } },
+    @{ n = 'ConvertAudio'; make = { NewOf 'ConvertDlg' @($null, $mi, [int64]1000, [int64]6000, [int]1) } },
+    # תפריט ״כלים״ האמיתי (MainForm.VideoMenuItems) עם קובץ פתוח
+    @{ n = 'ToolsMenu';   make = { $mm = MainWith 1200 800 $true; $its = (TY 'MainForm').GetMethod('VideoMenuItems', $IN).Invoke($mm, @()); [Activator]::CreateInstance((TY 'PopupMenu'), $IN -bor [Reflection.BindingFlags]::CreateInstance, $null, @($its, [int]350), $null) } },
     @{ n = 'Trim';        make = { NewOf 'CutDlg' @($null, $mi, $doc, $null, $null) } },
     @{ n = 'Zones';       make = { NewOf 'ZonesDlg' @($null, $mi, $null) } },
     @{ n = 'Zones2';      make = { $z = NewOf 'ZonesDlg' @($null, $mi, $null); $am = $z.GetType().GetMethod('AddZone', $IN); [void]$am.Invoke($z, @([Drawing.RectangleF]::new(0.1, 0.1, 0.3, 0.3))); [void]$am.Invoke($z, @([Drawing.RectangleF]::new(0.55, 0.5, 0.3, 0.35))); $z } },

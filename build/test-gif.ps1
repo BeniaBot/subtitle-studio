@@ -2,7 +2,7 @@
 # המקודד על פריימים שנבנים כאן: קובץ תקין, פריימים זהים מתאחדים, עד 256 צבעים - בדיוק. היצירה על קבצים שנוצרים כאן במנוע
 # (רגיל, עומד, מסובב, קול בלבד): מידות, מספר פריימים, קטע, ביטול, קובץ שלא קיים, תיקייה בעברית. החלון: יצירה, שלושת הגדלים
 # ברקע, מעבר בין גדלים, שמירה (וגם ״לשמור כשיהיה מוכן״), ניקוי הזמניים, קטע ארוך מדקה, קובץ קול, ואנגלית.
-# צפוי: 42 בדיקות.
+# צפוי: 60 בדיקות (42, ועוד 18 של העריכה - מהירות, כיוון, חיתוך, כתוביות; 1.12.2026).
 $ErrorActionPreference = 'Stop'
 $env:SUBSTUDIO_TEST = '1'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -216,11 +216,92 @@ $w1 = $open.Invoke($null, @($null, $gifTool, $mi, [long]0, [long]2000, [long]0))
 Check 'ברשימת הכלים: הגיף נפתח בחלון החדש, ושאר הכלים בכללי' ($w1.GetType().Name -eq 'GifDlg' -and $w2.GetType().Name -eq 'ToolRunDlg') ($w1.GetType().Name + ' / ' + $w2.GetType().Name)
 $w1.Dispose(); $w2.Dispose()
 
+# ================= עריכה (1.12.2026): מהירות, כיוון, חיתוך, כתוביות =================
+Write-Host 'עריכה'
+function Edit([double]$speed, [int]$dir, $crop) {
+    $e = [Activator]::CreateInstance((T 'GifEdit')); $e.Speed = $speed; $e.Direction = $dir
+    if ($null -ne $crop) { $e.Crop = $crop }
+    return $e
+}
+function MakeE($in, [long]$from, [long]$dur, [int]$box, [int]$fps, $out, $e) {
+    return (T 'GifMaker').GetMethod('MakeWith', $ST).Invoke($null, @([string]$in, $from, $dur, $box, $fps, [string]$out, $null, $null, (Opts), $e))
+}
+$eN = Join-Path $work 'e-normal.gif'; $rN = MakeE $clip 0 2000 320 10 $eN (Edit 1 0 $null)
+$r2 = MakeE $clip 0 2000 320 10 (Join-Path $work 'e-fast.gif') (Edit 2 0 $null)
+$rH = MakeE $clip 0 2000 320 10 (Join-Path $work 'e-half.gif') (Edit 0.5 0 $null)
+Check 'מהירות: פי 2 - חצי מהפריימים, חצי מהירות - פי שניים' ($rN.Ok -and $r2.Ok -and $rH.Ok -and [Math]::Abs($r2.Frames - 10) -le 1 -and [Math]::Abs($rH.Frames - 40) -le 2) ('' + $rN.Frames + ' / ' + $r2.Frames + ' / ' + $rH.Frames)
+$eR = Join-Path $work 'e-rev.gif'; $rR = MakeE $clip 0 2000 320 10 $eR (Edit 1 1 $null)
+$dN = Decode $eN 10; $dR = Decode $eR 10; $fsz = 320 * 180 * 3
+function FrameDiff($a, [int]$ia, $b, [int]$ib) { $s = 0; for ($i = 0; $i -lt $fsz; $i += 7) { $s += [Math]::Abs([int]$a[$ia * $fsz + $i] - [int]$b[$ib * $fsz + $i]) }; return $s / ($fsz / 7) }
+$nF = [int]($dN.Length / $fsz)
+Check 'הפוך: הפריים הראשון הוא האחרון של הרגיל, ולהפך' ($rR.Ok -and $rR.Frames -eq $rN.Frames -and (FrameDiff $dR 0 $dN ($nF - 1)) -lt 4 -and (FrameDiff $dR ($nF - 1) $dN 0) -lt 4 -and (FrameDiff $dR 0 $dN 0) -gt 10) ('{0:N1} / {1:N1} / {2:N1}' -f (FrameDiff $dR 0 $dN ($nF - 1)), (FrameDiff $dR ($nF - 1) $dN 0), (FrameDiff $dR 0 $dN 0))
+$rB = MakeE $clip 0 2000 320 10 (Join-Path $work 'e-boom.gif') (Edit 1 2 $null)
+Check 'בומרנג: קדימה ואחורה בלי לחזור על הקצוות (2n-2)' ($rB.Ok -and $rB.Frames -eq 2 * $rN.Frames - 2) ('' + $rB.Frames + ' מול ' + $rN.Frames)
+$tmpRaw = @(Get-ChildItem (T 'Ff').GetMethod('TempDir', $ST).Invoke($null, @()) -Filter 'gif-frames-*' -ErrorAction SilentlyContinue)
+Check 'הפוך ובומרנג: קובץ הפריימים הזמני נמחק' ($tmpRaw.Count -eq 0) ('' + $tmpRaw.Count)
+$sq = $gt.GetMethod('CenterCrop', $ST).Invoke($null, @($mi, [float]1))
+Check 'ריבוע באמצע של 640x360: רוחב 0.5625, כל הגובה, ממורכז' ([Math]::Abs($sq.Width - 0.5625) -lt 0.001 -and [Math]::Abs($sq.Height - 1) -lt 0.001 -and [Math]::Abs($sq.X - 0.21875) -lt 0.001) ('' + $sq)
+$rS = MakeE $clip 0 1000 480 10 (Join-Path $work 'e-sq.gif') (Edit 1 0 $sq)
+$fc = $gt.GetMethod('FitCrop', $ST).Invoke($null, @($mi, [int]480, $sq))
+Check 'חיתוך לריבוע: הגיף ריבוע, והחלון מראה את אותן מידות' ($rS.Ok -and $rS.Width -eq $rS.Height -and $rS.Width -eq $fc.Width -and $rS.Height -eq $fc.Height) ('' + $rS.Width + 'x' + $rS.Height + ' / ' + $fc.Width + 'x' + $fc.Height)
+$nc = $gt.GetMethod('NormalCrop', $ST)
+Check 'מסגרת כמעט מלאה = בלי חיתוך; קטנה מדי - לפחות 8%' (($nc.Invoke($null, @([Drawing.RectangleF]::new(0, 0, 0.998, 1)))).IsEmpty -and ($nc.Invoke($null, @([Drawing.RectangleF]::new(0.5, 0.5, 0.01, 0.01)))).Width -ge 0.079) ''
+# כתוביות: צרובות בתחתית, ולמעלה - אותה תמונה
+$cueT = T 'Cue'
+$cl = [Activator]::CreateInstance([Collections.Generic.List``1].MakeGenericType($cueT))
+$cl.Add([Activator]::CreateInstance($cueT, $IN -bor [Reflection.BindingFlags]::CreateInstance, $null, @([int64]0, [int64]4000, [string]'כתובית בתוך הגיף'), $null))
+$assArgs = [object[]]@($cl, [Activator]::CreateInstance((T 'SubStyle')), [int]640, [int]360, [long]0, $null)
+$eS = Edit 1 0 $null; $eS.SubsFile = (T 'Burn').GetMethod('WriteTempAss', $ST).Invoke($null, $assArgs); $eS.SubsDir = $assArgs[5]
+$gS = Join-Path $work 'e-subs.gif'; $rSub = MakeE $clip 0 2000 320 10 $gS $eS
+$dS = Decode $gS 10
+$bot = 0; $top = 0; $row = 320 * 3
+for ($y = 0; $y -lt 180; $y++) { for ($x = 0; $x -lt $row; $x += 3) { $i = $y * $row + $x; $v = [Math]::Abs([int]$dS[$i] - [int]$dN[$i]); if ($y -ge 135) { $bot += $v } elseif ($y -lt 90) { $top += $v } } }
+Check 'כתוביות: בתחתית הגיף יש טקסט, למעלה - כמו בלי' ($rSub.Ok -and $bot -gt 20 * $top -and $bot -gt 20000) ('תחתית ' + $bot + ', למעלה ' + $top)
+
+# החלון: כרטיסי העריכה
+$dE = [Activator]::CreateInstance($gt, $IN -bor [Reflection.BindingFlags]::CreateInstance, $null, @($null, $mi, [long]0, [long]2000, $cl, [Activator]::CreateInstance((T 'SubStyle'))), $null)
+[void]$dE.Handle
+$opts = F $dE '_opts'
+Check 'ארבעה כרטיסים: מהירות, כיוון, חיתוך, כתוביות - רגיל, וכתוביות כבויות' ($opts.Count -eq 4 -and $opts[0].Sub -eq 'רגילה' -and $opts[1].Sub -eq 'רגיל' -and $opts[2].Sub -eq 'כל התמונה' -and $opts[3].Sub -eq 'בלי' -and -not ($opts | Where-Object { $_.Checked })) (($opts | ForEach-Object { $_.Sub }) -join ' | ')
+$noCues = [Activator]::CreateInstance($gt, $IN -bor [Reflection.BindingFlags]::CreateInstance, $null, @($null, $mi, [long]0, [long]2000), $null)
+Check 'בלי כתוביות בקטע: הכרטיס כבוי ואומר ״אין בקטע״' (-not (F $noCues '_opts')[3].Enabled -and (F $noCues '_opts')[3].Sub -eq 'אין בקטע') ''
+$noCues.Dispose()
+[void](Call $dE 'Start' @([int]1)); [void](Pump { $null -ne (F $dE '_made')[1] } 60000)
+$g0 = F $dE '_gen'
+[void](Call $dE 'SetSpeed' @([double]2))
+Check 'שינוי מהירות: מה שנוצר נזרק ונוצר מחדש, והכרטיס מודגש' ($null -eq (F $dE '_made')[1] -and (F $dE '_gen') -gt $g0 -and $opts[0].Checked -and $opts[0].Sub -eq 'פי 2') ''
+[void](Call $dE 'SetSubs' @($true))
+$assFile = (F $dE '_edit').SubsFile; $assDir = (F $dE '_edit').SubsDir
+Check 'כתוביות: ASS זמני במידות התמונה, והכרטיס ״בתוך הגיף״' ($assFile -and (Test-Path (Join-Path $assDir $assFile)) -and $opts[3].Sub -eq 'בתוך הגיף' -and (Get-Content -Encoding UTF8 (Join-Path $assDir $assFile)) -match 'PlayResY: 360') $assFile
+$ready2 = Pump { $null -ne (F $dE '_made')[1] } 60000
+Check '...והגיף החדש מוכן: חצי מהפריימים' ($ready2 -and [Math]::Abs((F $dE '_res')[1].Frames - 12) -le 1) ('' + (F $dE '_res')[1].Frames)
+# מצב חיתוך: מסגרת בתצוגה, Enter מחיל
+$vw = F $dE '_view'
+if ($null -eq $vw.Poster) { $vw.Poster = New-Object Drawing.Bitmap 640, 360 }
+[void](Call $dE 'BeginCrop' @([float]1))
+Check 'חיתוך: מצב מסגרת בתצוגה, ו״שמירה״ כבויה בינתיים' ($vw.Cropping -and -not (F $dE '_ok').Enabled -and [Math]::Abs($vw.Crop.Width - 0.5625) -lt 0.001) ''
+[void](Call $dE 'EndCrop' @($true))
+Check '...״סיום״: הגיף נחתך לריבוע, והגדלים במידות החדשות' (-not $vw.Cropping -and -not (F $dE '_edit').Crop.IsEmpty -and (F $dE '_sizes')[0].Sub -match '320 × 320') (F $dE '_sizes')[0].Sub
+[void](Call $dE 'SetSubs' @($false))
+Check 'כתוביות כבויות שוב: ה-ASS הזמני נמחק' (-not (Test-Path (Join-Path $assDir $assFile)) -and $null -eq (F $dE '_edit').SubsFile) ''
+$dE.Close(); $dE.Dispose()
+# קטע של דקה, חצי מהירות ובומרנג = ארבע דקות: חסום; וחוזר כשמבטלים
+$dL = [Activator]::CreateInstance($gt, $IN -bor [Reflection.BindingFlags]::CreateInstance, $null, @($null, $mil, [long]1000, [long]61000), $null)
+[void]$dL.Handle
+$eL = F $dL '_edit'; $eL.Speed = 0.5; $eL.Direction = 2
+[void](Call $dL 'UpdateNote' @())
+$blL = $gt.GetProperty('Blocked', $IN).GetValue($dL, $null)
+Check 'דקה, חצי מהירות ובומרנג: חסום, ואומר מה לשנות' ($blL -match 'בומרנג' -and -not (F $dL '_ok').Enabled -and -not (F $dL '_sizes')[1].Enabled -and (F $dL '_opts')[0].Enabled) $blL
+$eL.Speed = 1; $eL.Direction = 0
+[void](Call $dL 'UpdateNote' @())
+Check '...וכשמחזירים לרגיל - הכפתורים חוזרים' ((F $dL '_ok').Enabled -and (F $dL '_sizes')[1].Enabled) ''
+$dL.Dispose()
+
 # אנגלית
 [void](T 'Lang').GetMethod('Set', $ST).Invoke($null, @([string]'en'))
 $d = [Activator]::CreateInstance($gt, $IN -bor [Reflection.BindingFlags]::CreateInstance, $null, @($null, $mi, [long]500, [long]3500), $null)
 # בלי שדה הנתיב: תיקיית משתמש עם שם בעברית היא נתון, לא טקסט של הממשק - כך נכשל ב-test-all, שם TEMP בשמו המלא
-$hebLeft = @(($d.Controls | Where-Object { $_.GetType().Name -ne 'Field' } | ForEach-Object { $_.Text }) + (Title $d) + (Sub $d) + (($sizes = F $d '_sizes') | ForEach-Object { $_.Sub }) | Where-Object { $_ -match '[֐-׿]' })
+$hebLeft = @(($d.Controls | Where-Object { $_.GetType().Name -ne 'Field' } | ForEach-Object { $_.Text }) + (Title $d) + (Sub $d) + (($sizes = F $d '_sizes') | ForEach-Object { $_.Sub }) + ((F $d '_opts') | ForEach-Object { $_.Sub }) | Where-Object { $_ -match '[֐-׿]' })
 Check 'באנגלית: אין טקסט עברי בחלון' ($hebLeft.Count -eq 0 -and (Title $d) -eq 'Make a GIF') ($hebLeft -join ' | ')
 $d.Dispose()
 [void](T 'Lang').GetMethod('Set', $ST).Invoke($null, @([string]'he'))
