@@ -505,7 +505,7 @@ namespace SubtitleStudio
             conv.Group = Lang.T("שיתוף והקטנה");
             conv.Main = true;
             conv.Name = Lang.T("המרת פורמט");
-            conv.Desc = Lang.T("לסוג קובץ אחר - וידאו, או רק הקול (MP3, WAV ועוד)");
+            conv.Desc = Lang.T("לסוג קובץ אחר: MP4, MP3, WAV ועוד");
             conv.Icon = Ico.Refresh;
             conv.UseRange = true;
             conv.Aliases = new string[] { Lang.T("חילוץ הפסקול לקובץ אודיו") };

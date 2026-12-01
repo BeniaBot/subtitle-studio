@@ -475,7 +475,7 @@ namespace SubtitleStudio
             shrinkItem.Enabled = _mi != null;
             items.Add(shrinkItem);
             MenuItem convItem = MenuItem.Make(Lang.T("המרת פורמט"),
-                Lang.T("לסוג קובץ אחר - וידאו, או רק הקול (MP3, WAV ועוד)"), Ico.Refresh,
+                Lang.T("לסוג קובץ אחר: MP4, MP3, WAV ועוד"), Ico.Refresh,
                 delegate { OpenMainTool(Lang.T("המרת פורמט")); }).Cat(AiPerms.Media);
             convItem.Enabled = _mi != null;
             items.Add(convItem);

@@ -249,7 +249,9 @@ namespace SubtitleStudio
                 _stats.Invalidate();
                 if (_view.Poster == null) LoadPoster();
             }
-            string path = _tmp + "-" + Boxes[k] + ".gif";
+            // **שם לכל יצירה** (1.12.2026): שני שינויים ברצף (מהירות ואז כתוביות) - היצירה הקודמת עוד כתבה לאותו קובץ, והחדשה נכשלה ב״הקובץ
+            // בשימוש״; ומחיקת הקובץ של הקודמת (Done) הייתה מוחקת את של החדשה. test-gif תפסה
+            string path = _tmp + "-" + Boxes[k] + "-" + gen + ".gif";
             string input = _mi.Path;
             long from = _from, dur = _dur;
             int box = Boxes[k], fps = Rates[k];
@@ -339,6 +341,9 @@ namespace SubtitleStudio
                 b.Icon = ic[k];
                 b.Kind = BtnKind.Subtle;
                 b.Sub = "";
+                // שוליים ואייקון קטנים מהרגיל: ברבע רוחב ״חיתוך מסגרת״ חסרו לה 10 פיקסלים ונחתכה ב״...״ (test-buttons, 1.12.2026)
+                b.PadX = Theme.S(8);
+                b.IconSize = Theme.S(16);
                 b.SetBounds(Pad + ContentW - w - k * (w + gap), Y, w, h);
                 b.Click += delegate { OptionClick(kk); };
                 Controls.Add(b);

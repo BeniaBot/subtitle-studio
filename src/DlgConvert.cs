@@ -129,6 +129,15 @@ namespace SubtitleStudio
 
         private static string K(int k) { return k.ToString(CultureInfo.InvariantCulture) + "k"; }
 
+        /// <summary>רמת האיכות של Vorbis שהקצב הנומינלי שלה (44.1kHz סטריאו) הכי קרוב ל-<paramref name="kbps"/>: 0 ← 64, 4 ← 128, 6 ← 192, 8 ← 256.</summary>
+        internal static int VorbisQ(int kbps)
+        {
+            int[] nominal = { 64, 80, 96, 112, 128, 160, 192, 224, 256, 320 };
+            int best = 0;
+            for (int i = 0; i < nominal.Length; i++) if (Math.Abs(nominal[i] - kbps) < Math.Abs(nominal[best] - kbps)) best = i;
+            return best;
+        }
+
         private static int Near(int src, int step, int lo, int hi)
         {
             int k = (int)Math.Round(src / (double)step) * step;
@@ -166,7 +175,8 @@ namespace SubtitleStudio
                 case ".m4a": return "-c:a aac -b:a " + K(k > 0 ? k : (src > 0 ? Near(src, 16, 96, 256) : 256)) + ch;
                 case ".wav": return "-c:a pcm_s16le" + ch;
                 case ".flac": return "-c:a flac" + ch;
-                case ".ogg": return "-c:a libvorbis -b:a " + K(k > 0 ? k : (src > 0 ? Near(src, 16, 96, 256) : 192)) + ch;
+                // **איכות, לא קצב** (נמצא ב-test-audio, 1.12.2026): ‏libvorbis עם ‏-b:a על הקלטת טלפון (8kHz) לא כותב כלום - ״Nothing was written״
+                case ".ogg": return "-c:a libvorbis -q:a " + VorbisQ(k > 0 ? k : (src > 0 ? Near(src, 16, 96, 256) : 192)).ToString(CultureInfo.InvariantCulture) + ch;
                 case ".opus": return "-c:a libopus -b:a " + K(k > 0 ? k : (src > 0 ? Near(src, 16, 48, 192) : 128)) + ch;
             }
             return Burn.AudioFor("x" + ext, mi);
@@ -261,6 +271,13 @@ namespace SubtitleStudio
                 int i = c.IndexOf("-b:a ", StringComparison.Ordinal);
                 kbps = 0;
                 if (i >= 0) int.TryParse(c.Substring(i + 5).Split('k')[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out kbps);
+                int j = c.IndexOf("-q:a ", StringComparison.Ordinal);
+                if (j >= 0)
+                {
+                    int vq;
+                    int[] nominal = { 64, 80, 96, 112, 128, 160, 192, 224, 256, 320 };
+                    if (int.TryParse(c.Substring(j + 5).Split(' ')[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out vq) && vq >= 0 && vq < nominal.Length) kbps = nominal[vq];
+                }
             }
             return kbps > 0 ? kbps * 1000.0 / 8 * sec / 1024 / 1024 : 0;
         }

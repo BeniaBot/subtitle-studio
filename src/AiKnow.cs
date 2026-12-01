@@ -222,7 +222,8 @@ namespace SubtitleStudio
                     sb.Append(" · שלוש דרכים, כרטיסים בראש החלון:");
                     foreach (MediaTool m in t.Modes)
                     {
-                        sb.Append(" ״").Append(m.ModeName).Append("״");
+                        // גם השם של הכלי שהדרך הזאת הייתה עד 1.12.2026 - מי שמבקש ״דחיסה״ מקבל את הדרך הנכונה
+                        sb.Append(" ״").Append(m.ModeName).Append("״ (= ״").Append(m.Name).Append("״)");
                         if (m.ParamKind == 1)
                             sb.Append(" (").Append(m.ParamLabel).Append(": מספר").Append(m.Suffix.Length > 0 ? " ב-" + m.Suffix.Trim() : "").Append(")");
                         else if (m.ParamKind == 2 && m.Options != null)

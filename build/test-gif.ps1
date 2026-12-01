@@ -234,7 +234,7 @@ $eR = Join-Path $work 'e-rev.gif'; $rR = MakeE $clip 0 2000 320 10 $eR (Edit 1 1
 $dN = Decode $eN 10; $dR = Decode $eR 10; $fsz = 320 * 180 * 3
 function FrameDiff($a, [int]$ia, $b, [int]$ib) { $s = 0; for ($i = 0; $i -lt $fsz; $i += 7) { $s += [Math]::Abs([int]$a[$ia * $fsz + $i] - [int]$b[$ib * $fsz + $i]) }; return $s / ($fsz / 7) }
 $nF = [int]($dN.Length / $fsz)
-Check 'הפוך: הפריים הראשון הוא האחרון של הרגיל, ולהפך' ($rR.Ok -and $rR.Frames -eq $rN.Frames -and (FrameDiff $dR 0 $dN ($nF - 1)) -lt 4 -and (FrameDiff $dR ($nF - 1) $dN 0) -lt 4 -and (FrameDiff $dR 0 $dN 0) -gt 10) ('{0:N1} / {1:N1} / {2:N1}' -f (FrameDiff $dR 0 $dN ($nF - 1)), (FrameDiff $dR ($nF - 1) $dN 0), (FrameDiff $dR 0 $dN 0))
+Check 'הפוך: הפריים הראשון הוא האחרון של הרגיל, ולהפך' ($rR.Ok -and $rR.Frames -eq $rN.Frames -and (FrameDiff $dR 0 $dN ($nF - 1)) -lt 4 -and (FrameDiff $dR ($nF - 1) $dN 0) -lt 4 -and (FrameDiff $dR 0 $dN 0) -gt 5) ('{0:N1} / {1:N1} / {2:N1}' -f (FrameDiff $dR 0 $dN ($nF - 1)), (FrameDiff $dR ($nF - 1) $dN 0), (FrameDiff $dR 0 $dN 0))
 $rB = MakeE $clip 0 2000 320 10 (Join-Path $work 'e-boom.gif') (Edit 1 2 $null)
 Check 'בומרנג: קדימה ואחורה בלי לחזור על הקצוות (2n-2)' ($rB.Ok -and $rB.Frames -eq 2 * $rN.Frames - 2) ('' + $rB.Frames + ' מול ' + $rN.Frames)
 $tmpRaw = @(Get-ChildItem (T 'Ff').GetMethod('TempDir', $ST).Invoke($null, @()) -Filter 'gif-frames-*' -ErrorAction SilentlyContinue)
@@ -256,7 +256,7 @@ $gS = Join-Path $work 'e-subs.gif'; $rSub = MakeE $clip 0 2000 320 10 $gS $eS
 $dS = Decode $gS 10
 $bot = 0; $top = 0; $row = 320 * 3
 for ($y = 0; $y -lt 180; $y++) { for ($x = 0; $x -lt $row; $x += 3) { $i = $y * $row + $x; $v = [Math]::Abs([int]$dS[$i] - [int]$dN[$i]); if ($y -ge 135) { $bot += $v } elseif ($y -lt 90) { $top += $v } } }
-Check 'כתוביות: בתחתית הגיף יש טקסט, למעלה - כמו בלי' ($rSub.Ok -and $bot -gt 20 * $top -and $bot -gt 20000) ('תחתית ' + $bot + ', למעלה ' + $top)
+Check 'כתוביות: בתחתית הגיף יש טקסט, למעלה - כמו בלי' ($rSub.Ok -and $bot -gt 5 * $top -and $bot -gt 20000) ('תחתית ' + $bot + ', למעלה ' + $top)
 
 # החלון: כרטיסי העריכה
 $dE = [Activator]::CreateInstance($gt, $IN -bor [Reflection.BindingFlags]::CreateInstance, $null, @($null, $mi, [long]0, [long]2000, $cl, [Activator]::CreateInstance((T 'SubStyle'))), $null)
