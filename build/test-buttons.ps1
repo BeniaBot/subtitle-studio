@@ -141,7 +141,7 @@ $forms = @(
 # בעברית - באנגלית היא לא התאימה ונבדק הכלי הראשון במקומו. ‏$f של הלולאה נראה בבלוק.
 $allTools = @((TY 'MediaTools').GetMethod('All', $ST).Invoke($null, @()))
 for ($k = 0; $k -lt $allTools.Count; $k++) {
-    $forms += @{ n = ('Tool' + ($k + 1).ToString('00')); idx = $k; make = { NewOf 'ToolRunDlg' @($null, $allTools[$f.idx], $mi, [int64]1000, [int64]6000, [int64]0) } }
+    $forms += @{ n = ('Tool' + ($k + 1).ToString('00')); idx = $k; make = { (TY 'ToolsDlg').GetMethod('Open', $ST).Invoke($null, @($null, $allTools[$f.idx], $mi, [int64]1000, [int64]6000, [int64]0)) } }   # החלון שהכלי פותח (הגיף - GifDlg, 1.12.2026)
 }
 
 $btnT = TY 'Btn'

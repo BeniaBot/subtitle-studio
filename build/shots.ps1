@@ -108,8 +108,49 @@ function MenuSample
     return $pm
 }
 
+# ״יצירת GIF״ (1.12.2026): החלון מתחיל ליצור רק ב-Shown, ומחוץ למסך אין Shown - כאן יוצרים ביד (GifMaker, אותו קוד) וממלאים את
+# המצב שרוצים לראות: ready (מוכן, ולצד כל גודל המשקל), busy (באמצע, 42%), saved (אחרי שמירה), long (קטע של יותר מדקה)
+function GifSample([string]$state)
+{
+    $gt = TY 'GifDlg'
+    $a = [int64]1000; $b = [int64]$(if ($state -eq 'long') { 76000 } else { 6000 })
+    if ($state -ne 'long' -and $mi.DurationMs -lt $b) { $b = [int64]$mi.DurationMs }
+    $d = NewOf 'GifDlg' @($null, $mi, $a, $b)
+    if ($state -eq 'long') { return $d }
+    $view = $gt.GetField('_view', $IN).GetValue($d)
+    $fit = $gt.GetMethod('Fit', $ST).Invoke($null, @($mi, [int]480))
+    $view.Poster = (TY 'FrameGrabber').GetMethod('Grab', $ST, $null, [Type[]]@([string], [long], [int], [int]), $null).Invoke($null, @([string]$media, [long]$(if ($a -gt 0) { $a } else { 0 }), [int]($fit.Width -band -2), [int]($fit.Height -band -2)))
+    if ($state -eq 'busy')
+    {
+        $view.Busy = $true; $view.Progress = 0.42
+        $view.Status = [string](TY 'Lang').GetMethod('T', $ST, $null, [Type[]]@([string]), $null).Invoke($null, @('מכין את ה-GIF…'))
+        return $d
+    }
+    $res = $gt.GetField('_res', $IN).GetValue($d); $made = $gt.GetField('_made', $IN).GetValue($d)
+    $boxes = $gt.GetField('Boxes', $ST).GetValue($null); $rates = $gt.GetField('Rates', $ST).GetValue($null)
+    $from = [long]$(if ($a -gt 0) { $a } else { 0 }); $dur = [long]$(if ($b -gt $a -and $a -ge 0) { $b - $a } else { $mi.DurationMs })
+    for ($k = 0; $k -lt 3; $k++)
+    {
+        $p = Join-Path $env:TEMP ("ss-shot-gif-$k.gif")
+        $r = (TY 'GifMaker').GetMethod('Make', $ST).Invoke($null, @([string]$media, $from, $dur, [int]$boxes[$k], [int]$rates[$k], [string]$p, $null, $null, [Activator]::CreateInstance((TY 'GifOptions'))))
+        $res[$k] = $r; if ($r.Ok) { $made[$k] = $p }
+    }
+    [void]$gt.GetMethod('ShowSize', $IN).Invoke($d, @([int]1))
+    [void]$gt.GetMethod('Refresh3', $IN).Invoke($d, @())
+    if ($state -eq 'saved')
+    {
+        $gt.GetField('_out', $IN).GetValue($d).Text = (Join-Path $env:TEMP 'ss-shot-saved.gif')
+        [void]$gt.GetMethod('Save', $IN).Invoke($d, @())
+    }
+    return $d
+}
+
 $forms = @(
-    @{ n = 'Settings';    make = { NewOf 'SettingsDlg' @((MainWith 1200 800 $false)) } },
+    @{ n = 'Gif';         make = { GifSample 'ready' } },
+    @{ n = 'GifBusy';     make = { GifSample 'busy' } },
+    @{ n = 'GifSaved';    make = { GifSample 'saved' } },
+    @{ n = 'GifLong';     make = { GifSample 'long' } },
+    @{ n = 'Settings';   make = { NewOf 'SettingsDlg' @((MainWith 1200 800 $false)) } },
     @{ n = 'Dictionary';  make = { NewOf 'DictDlg' @() } },
     @{ n = 'AiPerms';     make = { NewOf 'AiPermsDlg' @() } },
     @{ n = 'About';       make = { NewOf 'AboutDlg' @() } },
@@ -167,7 +208,7 @@ if ($Tools) {
     $allTools = @((TY 'MediaTools').GetMethod('All', $ST).Invoke($null, @()))
     for ($k = 0; $k -lt $allTools.Count; $k++) {
         if ((TY 'ToolsDlg').GetMethod('Unfit', $ST).Invoke($null, @($allTools[$k], $mi))) { continue }      # בקובץ קול - רק מה שעובד עליו
-        $forms += @{ n = ('Tool' + ($k + 1).ToString('00')); idx = $k; make = { NewOf 'ToolRunDlg' @($null, $allTools[$f.idx], $mi, [int64]1000, [int64]6000, [int64]0) } }
+        $forms += @{ n = ('Tool' + ($k + 1).ToString('00')); idx = $k; make = { (TY 'ToolsDlg').GetMethod('Open', $ST).Invoke($null, @($null, $allTools[$f.idx], $mi, [int64]1000, [int64]6000, [int64]0)) } }
     }
 }
 

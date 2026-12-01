@@ -475,12 +475,17 @@ $tmp4 = Join-Path $env:TEMP 'ss-gallery\test.mp4'
 if (-not (Test-Path $tmp4)) { powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'make-testmedia.ps1') | Out-Null }
 $SNP = [Reflection.BindingFlags]'NonPublic,Public,Static'
 $gmi = $asm.GetType('SubtitleStudio.Ff').GetMethod('ProbeFile', $SNP).Invoke($null, @([string]$tmp4))
-$gifTool = $null; foreach ($mt in $asm.GetType('SubtitleStudio.MediaTools').GetMethod('All', $SNP).Invoke($null, @())) { if ($mt.Name -like '*GIF*') { $gifTool = $mt; break } }   # לא דרך צינור: הוא עוטף ב-PSObject והבנאי לא נמצא
-$ga = New-Object object[] 6; $ga[0] = $null; $ga[1] = $gifTool; $ga[2] = $gmi; $ga[3] = [long]1000; $ga[4] = [long]4000; $ga[5] = [long]0
+# עד 1.12.2026 - על ״יצירת GIF״ של 3 שניות; הגיף עבר לחלון משלו (GifDlg, ‏test-gif). עכשיו: ״הכנה לשליחה בוואטסאפ״ על קובץ קול של שלוש
+# עשיריות שנייה (WAV - לא דחוס, אז גם לא ״כבר קטן״; עם MP3 קטן החלון אמר ״הקובץ כבר MP3 קטן״) - קצר מכדי להגיד כמה ייצא, וההסבר ריק
+$tiny = Join-Path $env:TEMP 'ss-gallery\tiny-0.3s.wav'
+if (-not (Test-Path $tiny)) { $ffx = [string]$asm.GetType('SubtitleStudio.Ff').GetProperty('Exe', $SNP).GetValue($null, $null); & $ffx -hide_banner -nostdin -v error -y -f lavfi -i sine=frequency=440:duration=0.3 -c:a pcm_s16le $tiny }
+$gmi = $asm.GetType('SubtitleStudio.Ff').GetMethod('ProbeFile', $SNP).Invoke($null, @([string]$tiny))
+$gifTool = $null; foreach ($mt in $asm.GetType('SubtitleStudio.MediaTools').GetMethod('All', $SNP).Invoke($null, @())) { if ($mt.Name -like '*וואטסאפ*') { $gifTool = $mt; break } }   # לא דרך צינור: הוא עוטף ב-PSObject והבנאי לא נמצא
+$ga = New-Object object[] 6; $ga[0] = $null; $ga[1] = $gifTool; $ga[2] = $gmi; $ga[3] = [long]-1; $ga[4] = [long]-1; $ga[5] = [long]0
 $gd = [Activator]::CreateInstance($asm.GetType('SubtitleStudio.ToolRunDlg'), [Reflection.BindingFlags]'NonPublic,Public,Instance,CreateInstance', $null, $ga, $null)
 $gh = $gd.GetType().GetField('_hintLbl', $NP).GetValue($gd)
 $ghSelf = $asm.GetType('SubtitleStudio.Dlg').GetMethod('SelfVisible', $SNP).Invoke($null, @($gh)); $ghText = $gh.Text; $gd.Dispose()
-Check 'כלי: שורת הסבר ריקה מוסתרת כבר כשהחלון נבנה (GIF של 3 שניות)' ($ghSelf -eq ($ghText.Length -gt 0)) "visible=$ghSelf text=[$ghText]"
+Check 'כלי: שורת הסבר ריקה מוסתרת כבר כשהחלון נבנה (וואטסאפ לקול של 0.3 שניות)' ($ghText.Length -eq 0 -and -not $ghSelf) "visible=$ghSelf text=[$ghText]"
 
 Write-Host ""
 Write-Host ("{0} passed, {1} failed" -f $pass, $fail)

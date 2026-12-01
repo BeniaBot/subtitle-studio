@@ -236,6 +236,17 @@ foreach ($f in $files) {
             $ti++
             $tn = $tool.Name
             if ($tool.NeedsVideo -and -not $vid) { continue }
+            # ״יצירת GIF״ - חלון משלו (1.12.2026): כאן הקוד שהוא מריץ (GifMaker), בגודל הבינוני, על הקטע; ובודקים שנפתח בחזרה
+            if ($null -ne $tool.OwnDialog) {
+                $go = Join-Path $Out ($tag + '-tool' + $ti + '.gif')
+                $gb = (TY 'GifDlg').GetField('Boxes', $ST).GetValue($null); $gr = (TY 'GifDlg').GetField('Rates', $ST).GetValue($null)
+                $gsw = [Diagnostics.Stopwatch]::StartNew()
+                $gres = (TY 'GifMaker').GetMethod('Make', $ST).Invoke($null, @([string]$f, [long]$a, [long]($b - $a), [int]$gb[1], [int]$gr[1], [string]$go, $null, $null, [Activator]::CreateInstance((TY 'GifOptions'))))
+                $gwant = [Math]::Round(($b - $a) / 1000.0 * $gr[1])
+                $gmo = if ($gres.Ok) { (TY 'Ff').GetMethod('ProbeFile', $ST).Invoke($null, @([string]$go)) } else { $null }
+                Rep $name ('tool ' + $ti + ' ' + $tn) ($gres.Ok -and $gres.Width -le $gb[1] -and $gres.Height -le $gb[1] -and [Math]::Abs($gres.Frames - $gwant) -le [Math]::Max(2, $gwant * 0.1) -and $null -ne $gmo -and $gmo.HasVideo) ('{0}x{1} frames {2} want {3} {4:N1}s {5}' -f $gres.Width, $gres.Height, $gres.Frames, $gwant, $gsw.Elapsed.TotalSeconds, $gres.Error)
+                continue
+            }
             # קובץ קול: **כל האפשרויות** של תיבת הבחירה (המרה לכל פורמט, כל רמות הדחיסה), ו״התאמה לגודל״ בשלושה יעדים (0.8.48)
             $variants = @(-1)
             if (-not $vid) {
