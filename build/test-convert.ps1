@@ -3,7 +3,7 @@
 # כמה דברים מ'כלים נוספים' ל'כלים': המרה וגיף״.
 # הפקודות (ConvertPlan) על קבצים שנוצרים כאן; המרות אמיתיות לכל סוג (הקודק, האורך, הערוצים, העטיפה); החלון (ConvertDlg) בלי להציג אותו;
 # השמות הישנים; ״הקטנת הקובץ״ - שלוש דרכים בחלון אחד, אותה פקודה כמו הכלי לבד; התפריט ״כלים״ ו״כלים נוספים״; ואנגלית.
-# צפוי: 52 בדיקות.
+# צפוי: 61 בדיקות (52, ועוד 9 של כמה קבצים בבת אחת - 2.12.2026).
 $ErrorActionPreference = 'Stop'
 $env:SUBSTUDIO_TEST = '1'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -141,6 +141,36 @@ $d.Dispose()
 $d = NewConv $mi.silent -1 -1 -1
 Check 'וידאו בלי קול: ״רק הקול״ כבוי, ואומר למה' (-not (F $d '_kinds')[1].Enabled -and (F $d '_kinds')[1].Sub -match 'אין קול') (F $d '_kinds')[1].Sub
 $d.Dispose()
+
+# ================= כמה קבצים בבת אחת (2.12.2026) =================
+Write-Host 'כמה קבצים'
+$txt = Join-Path $work 'notes.txt'; [IO.File]::WriteAllText($txt, 'not media')
+$d = NewConv $mi.mp4 500 2000 1
+$added = $ct.GetMethod('AddFiles', $IN).Invoke($d, @(,[string[]]@($src.mkv, $src.mp3, $src.silent, $src.mp4, $txt)))
+Check 'הוספת קבצים: שלושה נוספו (הקובץ הפתוח פעם שנייה וקובץ טקסט - לא), והשורה למעלה אומרת אילו' ($added -eq 3 -and (P $d 'Batch') -and (P $d 'Files').Count -eq 4 -and (Vis (F $d '_filesLbl')) -and (F $d '_filesLbl').Text -match '4 קבצים') (F $d '_filesLbl').Text
+Check 'כמה קבצים: בלי ״רק הקטע המסומן״, ובמקום שדה הנתיב - ״ליד כל קובץ״ ובחירת תיקייה' (-not (P $d 'RangeOn') -and -not (Vis (F $d '_range')) -and -not (Vis (F $d '_out')) -and (Vis (F $d '_destBtn')) -and (F $d '_destLbl').Text -match 'ליד כל קובץ') ''
+[void]$ct.GetMethod('Pick', $IN).Invoke($d, @($true, [int]0))
+$hintB = (F $d '_hint').Text
+Check 'רק הקול ל-MP3: שניים יומרו, הווידאו בלי קול וה-MP3 יידלגו - ונאמר' ($hintB -match 'יומרו 2 קבצים' -and $hintB -match '2 יידלגו') $hintB
+$jb = $ct.GetMethod('BuildJob', $IN).Invoke($d, @([string]''))
+Check 'העבודה: שלב לכל קובץ, באורך שלו, וקובץ שנכשל לא עוצר' ($jb.Steps.Count -eq 2 -and $jb.KeepGoing -and $jb.StepTotalMs.Count -eq 2 -and $jb.StepNames[1] -eq 'h264.mkv') (($jb.StepNames) -join ', ')
+Check 'שני קבצים באותו שם (h264.mp4, ‏h264.mkv): שני שמות, לא דורסים' ($jb.Steps[0] -match 'h264\.mp3"$' -and $jb.Steps[1] -match 'h264 \(2\)\.mp3"$') ''
+$ffT = T 'Ff'; [void]$ffT.GetMethod('RunJob', $ST).Invoke($null, @($jb))
+$end = [DateTime]::Now.AddSeconds(120); while (-not $jb.Done -and [DateTime]::Now -lt $end) { Start-Sleep -Milliseconds 200 }
+Check '...ורץ: שני קובצי MP3, ו״נשמרו 2 קבצים״' ($jb.Succeeded -and (Test-Path (Join-Path $work 'h264.mp3')) -and (Test-Path (Join-Path $work 'h264 (2).mp3')) -and $jb.SavedNote -match '2') $jb.SavedNote
+[void]$ct.GetMethod('Pick', $IN).Invoke($d, @($false, [int]0))
+Check 'וידאו: קובץ הקול - ״אין בו תמונה״, יידלג' ((F $d '_hint').Text -match 'אין בו תמונה' -and ($ct.GetMethod('BuildJob', $IN).Invoke($d, @([string]''))).Steps.Count -eq 3) (F $d '_hint').Text
+$ct.GetProperty('Files', $IN).GetValue($d, $null).RemoveRange(1, 3); [void]$ct.GetMethod('RefreshFiles', $IN).Invoke($d, @())
+Check '״רק הקובץ הפתוח״: חזרה לקובץ אחד - שדה הנתיב והקטע חוזרים' (-not (P $d 'Batch') -and (Vis (F $d '_out')) -and -not (Vis (F $d '_filesLbl'))) ''
+$d.Dispose()
+# שלב שנכשל באמצע: השאר ממשיכים, וההודעה אומרת מה לא הצליח
+$jk = [Activator]::CreateInstance((T 'FfJob'))
+$okA = (Plan 'Audio' @($mi.mp3, '.wav', [int]0, [long]-1, [long]-1, (Join-Path $work 'k1.wav')))
+$jk.Steps = [string[]]@($okA, ('-i "' + (Join-Path $work 'nope.mp4') + '" "' + (Join-Path $work 'k2.wav') + '"'), $okA.Replace('k1.wav', 'k3.wav'))
+$jk.StepNames = [string[]]@('a.mp3', 'nope.mp4', 'c.mp3'); $jk.KeepGoing = $true; $jk.SavedNote = 'x'
+[void]$ffT.GetMethod('RunJob', $ST).Invoke($null, @($jk))
+$end = [DateTime]::Now.AddSeconds(60); while (-not $jk.Done -and [DateTime]::Now -lt $end) { Start-Sleep -Milliseconds 200 }
+Check 'קובץ שנכשל באמצע: השאר נשמרו, ו״נשמרו 2 מתוך 3. לא הצליח: nope.mp4״' ($jk.Succeeded -and (Test-Path (Join-Path $work 'k3.wav')) -and $jk.SavedNote -match '2' -and $jk.SavedNote -match '3' -and $jk.SavedNote -match 'nope\.mp4') $jk.SavedNote
 
 # ================= הכלים: שמות ישנים, ״הקטנת הקובץ״, התפריט =================
 Write-Host 'הכלים'

@@ -148,6 +148,11 @@ namespace SubtitleStudio
         /// <summary>עבודה מרובת שלבים (למשל קידוד דו-מעברי). גובר על Args.</summary>
         public string[] Steps;
         public string[] StepNames;
+        /// <summary>**כמה קבצים בבת אחת** (״המרת פורמט״, 1.12.2026): האורך של כל שלב (בשבילו ההתקדמות; null - <see cref="TotalMs"/> לכולם),
+        /// ו<see cref="KeepGoing"/> - שלב שנכשל לא עוצר את הבאים; בסוף <see cref="SavedNote"/> אומר כמה הצליחו ומה לא.</summary>
+        public long[] StepTotalMs;
+        public bool KeepGoing;
+        public readonly List<int> FailedSteps = new List<int>();
         public string WorkDir;
         public long TotalMs;
         public string Title = Lang.T("מעבד...");
@@ -533,8 +538,9 @@ namespace SubtitleStudio
             {
                 bool ok = true;
                 string msg = "";
-                for (int step = 0; step < steps.Length && ok && !job.Cancelled; step++)
+                for (int step = 0; step < steps.Length && (ok || job.KeepGoing) && !job.Cancelled; step++)
                 {
+                    if (job.StepTotalMs != null && job.StepTotalMs.Length > step) job.TotalMs = job.StepTotalMs[step];
                     int stepIndex = step;
                     int stepCount = steps.Length;
                     Action<double, string> outer = job.OnProgress;
@@ -550,7 +556,21 @@ namespace SubtitleStudio
                                 : status;
                             outer(all, label);
                         };
-                    ok = RunOne(job, steps[step], inner, out msg);
+                    string stepMsg;
+                    bool stepOk = RunOne(job, steps[step], inner, out stepMsg);
+                    if (!stepOk && !job.Cancelled) { job.FailedSteps.Add(step); msg = stepMsg; }
+                    ok = job.KeepGoing ? true : stepOk;
+                }
+                if (job.KeepGoing && !job.Cancelled)
+                {
+                    int good = steps.Length - job.FailedSteps.Count;
+                    ok = good > 0;
+                    if (job.FailedSteps.Count > 0 && good > 0)
+                    {
+                        List<string> bad = new List<string>();
+                        foreach (int i in job.FailedSteps) bad.Add(job.StepNames != null && i < job.StepNames.Length ? job.StepNames[i] : (i + 1).ToString(CultureInfo.InvariantCulture));
+                        job.SavedNote = Lang.F("נשמרו {0} מתוך {1} קבצים. לא הצליח: {2}", good, steps.Length, string.Join(", ", bad.ToArray()));
+                    }
                 }
                 job.Succeeded = ok && !job.Cancelled;
                 job.Done = true;

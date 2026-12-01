@@ -286,6 +286,9 @@ namespace SubtitleStudio
     /// <summary>
     /// ״המרת פורמט״ - החלון (1.12.2026). שתי שאלות במקום רשימה אחת ארוכה: **מה לשמור** (וידאו, או רק הקול - שני כרטיסים; בקובץ קול אין
     /// את השאלה) ו**לאיזה פורמט** (שישה כפתורים, ומתחתם במשפט אחד למה הוא טוב). איכות - רק כשיש מה לבחור; הקטע המסומן - רק לקול.
+    /// **כמה קבצים בבת אחת** (בנימין: ״תוסיף תמיכה במספר קבצים במקביל בלי לסבך את המשתמש״; כמו ב״וידאו-טו-אודיו״): ״הוספת קבצים״ בשורת
+    /// הכפתורים, או גרירה לחלון. מי שלא משתמש - לא רואה שום שינוי. עם יותר מקובץ אחד: שורה למעלה אומרת אילו (ו״רק הקובץ הפתוח״ מחזיר),
+    /// ״קובץ היעד״ נהיה ״ליד כל קובץ / תיקייה״, שם תפוס מקבל מספר (לא דורסים), וקובץ שלא מתאים (בלי תמונה ל״וידאו״, כבר MP3) - מדלגים ואומרים.
     /// </summary>
     internal class ConvertDlg : Dlg
     {
@@ -302,6 +305,13 @@ namespace SubtitleStudio
         private readonly Field _out;
         private readonly Btn _ok;
         private bool _filling;
+        // כמה קבצים: הראשון - הקובץ הפתוח
+        private readonly List<MediaInfo> _files = new List<MediaInfo>();
+        private readonly Lbl _filesLbl, _outSec, _destLbl;
+        private readonly Btn _onlyOne, _destBtn;
+        private Btn _addBtn;
+        private string _batchDir;
+        private readonly string _subtitle1;
         /// <summary>הפורמט האחרון שנבחר, לכל סוג - עד סוף ההפעלה (מי שממיר ל-MP3, ממיר ל-MP3 גם בקובץ הבא).</summary>
         private static int _lastVideo = -1, _lastAudio = -1;
 
@@ -312,7 +322,28 @@ namespace SubtitleStudio
             bool video = mi != null && mi.HasVideo;
             _audio = !video || mode == 1;
             if (_audio && (mi == null || !mi.HasAudio) && video) _audio = false;
-            Subtitle = mi != null ? Theme.FileName(Path.GetFileName(mi.Path)) + "  ·  " + Describe(mi) : "";
+            Subtitle = _subtitle1 = mi != null ? Theme.FileName(Path.GetFileName(mi.Path)) + "  ·  " + Describe(mi) : "";
+            if (mi != null) _files.Add(mi);
+
+            // הקבצים (רק כשיש יותר מאחד): מי יומר, ו״רק הקובץ הפתוח״
+            {
+                int bw = Theme.S(150), bh = Theme.S(30);
+                _filesLbl = Hint("");
+                _filesLbl.Wrap = false;
+                _filesLbl.Color = Theme.TextDim;
+                _filesLbl.SetBounds(Pad + bw + Theme.S(10), Y + Theme.S(6), ContentW - bw - Theme.S(10), Theme.S(20));
+                Controls.Add(_filesLbl);
+                _onlyOne = new Btn();
+                _onlyOne.Text = Lang.T("רק הקובץ הפתוח");
+                _onlyOne.Icon = Ico.Close;
+                _onlyOne.Kind = BtnKind.Ghost;
+                _onlyOne.Font = Theme.Small;
+                _onlyOne.SetBounds(Pad, Y, bw, bh);
+                _onlyOne.Click += delegate { if (_files.Count > 1) { _files.RemoveRange(1, _files.Count - 1); RefreshFiles(); } };
+                Controls.Add(_onlyOne);
+                _filesLbl.Visible = false; _onlyOne.Visible = false;
+                Y += bh + Theme.S(12);
+            }
 
             if (video)
             {
@@ -371,11 +402,176 @@ namespace SubtitleStudio
             _hint = Hint("");
             Row(_hint, 22, 14);
 
-            Section(Lang.T("קובץ היעד"));
+            _outSec = Section(Lang.T("קובץ היעד"));
             _out = FilePicker(Lang.T("נתיב קובץ היעד"), "", Lang.T("כל הקבצים|*.*"), true);
+            // כמה קבצים: במקום שדה הנתיב - לאן (ליד כל קובץ, או תיקייה שבוחרים)
+            {
+                int bw = Theme.S(150), bh = Theme.S(34);
+                _destLbl = Hint("");
+                _destLbl.Wrap = false;
+                _destLbl.SetBounds(Pad + bw + Theme.S(10), Y + Theme.S(6), ContentW - bw - Theme.S(10), Theme.S(20));
+                Controls.Add(_destLbl);
+                _destBtn = new Btn();
+                _destBtn.Text = Lang.T("בחירת תיקייה");
+                _destBtn.Icon = Ico.Folder;
+                _destBtn.Kind = BtnKind.Subtle;
+                _destBtn.Font = Theme.Small;
+                _destBtn.SetBounds(Pad, Y, bw, bh);
+                _destBtn.Click += delegate { PickFolder(); };
+                Controls.Add(_destBtn);
+                _destLbl.Visible = false; _destBtn.Visible = false;
+                Y += bh + Theme.S(8);
+            }
 
             _ok = Buttons(Lang.T("הפעלה"), Ico.Play, Lang.T("ביטול"));
+            _addBtn = BottomButton(Lang.T("הוספת קבצים"), Ico.Plus, delegate { PickFiles(); });
+            // גרירה של קבצים לחלון - גם על הפקדים שבו (גרירה לא עוברת מפקד להורה שלו)
+            AllowDrop = true;
+            DragEnter += OnDragEnter; DragDrop += OnDragDrop;
+            foreach (Control c in Controls) { c.AllowDrop = true; c.DragEnter += OnDragEnter; c.DragDrop += OnDragDrop; }
             Fill();
+        }
+
+        // ---------- כמה קבצים ----------
+
+        internal bool Batch { get { return _files.Count > 1; } }
+        internal List<MediaInfo> Files { get { return _files; } }
+
+        private void OnDragEnter(object sender, DragEventArgs e)
+        {
+            e.Effect = e.Data != null && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        }
+
+        private void OnDragDrop(object sender, DragEventArgs e)
+        {
+            string[] paths = e.Data != null ? e.Data.GetData(DataFormats.FileDrop) as string[] : null;
+            if (paths != null) AddFiles(paths);
+        }
+
+        private void PickFiles()
+        {
+            OpenFileDialog d = new OpenFileDialog();
+            d.Multiselect = true;
+            d.Title = Lang.T("הוספת קבצים להמרה");
+            d.Filter = Lang.T("קובצי וידאו וקול") + "|" + FileTypes.Pattern(FileTypes.Audio, FileTypes.Video) + "|" + Lang.T("כל הקבצים") + "|*.*";
+            try { if (_mi != null) d.InitialDirectory = Path.GetDirectoryName(_mi.Path); }
+            catch { }
+            if (d.ShowDialog(this) == DialogResult.OK) AddFiles(d.FileNames);
+        }
+
+        /// <summary>מוסיף קבצים (בלי כפולים, ובלי מה שאינו וידאו או קול). מחזיר כמה נוספו.</summary>
+        internal int AddFiles(IEnumerable<string> paths)
+        {
+            int added = 0, bad = 0;
+            Cursor keep = Cursor;
+            Cursor = Cursors.WaitCursor;
+            try
+            {
+                foreach (string p in paths)
+                {
+                    if (string.IsNullOrEmpty(p) || !File.Exists(p)) continue;
+                    bool dup = false;
+                    foreach (MediaInfo f in _files)
+                        if (string.Equals(Path.GetFullPath(f.Path), Path.GetFullPath(p), StringComparison.OrdinalIgnoreCase)) dup = true;
+                    if (dup) continue;
+                    MediaInfo m = null;
+                    try { m = Ff.ProbeFile(p); }
+                    catch { }
+                    if (m == null || (!m.HasAudio && !m.HasVideo)) { bad++; continue; }
+                    _files.Add(m);
+                    added++;
+                }
+            }
+            finally { Cursor = keep; }
+            if (added > 0) RefreshFiles();
+            if (bad > 0 && !AiUi.Driving && Environment.GetEnvironmentVariable("SUBSTUDIO_TEST") == null)
+                Ui.Info(this, Lang.T("הוספת קבצים"), bad == 1 ? Lang.T("קובץ אחד לא נוסף: הוא לא וידאו ולא קול.") : Lang.F("{0} קבצים לא נוספו: הם לא וידאו ולא קול.", bad));
+            return added;
+        }
+
+        private void PickFolder()
+        {
+            FolderBrowserDialog d = new FolderBrowserDialog();
+            d.Description = Lang.T("לאן לשמור את הקבצים המומרים");
+            try { d.SelectedPath = _batchDir ?? Path.GetDirectoryName(_mi.Path); }
+            catch { }
+            if (d.ShowDialog(this) == DialogResult.OK) { _batchDir = d.SelectedPath; RefreshFiles(); }
+        }
+
+        /// <summary>יותר מקובץ אחד (או חזרה לאחד): השורה למעלה, הכותרת, הכרטיסים, ומה שבמקום שדה הנתיב.</summary>
+        private void RefreshFiles()
+        {
+            bool many = Batch;
+            if (many)
+            {
+                List<string> names = new List<string>();
+                for (int i = 0; i < _files.Count && i < 4; i++) names.Add(Path.GetFileName(_files[i].Path));
+                string list = string.Join(", ", names.ToArray());
+                if (_files.Count > 4) list += Lang.F(" ועוד {0}", _files.Count - 4);
+                _filesLbl.Text = Lang.F("{0} קבצים: {1}", _files.Count, Theme.FileName(list));
+                Subtitle = Lang.F("{0} קבצים", _files.Count);
+                _destLbl.Text = _batchDir == null ? Lang.T("נשמרים ליד כל קובץ, באותו שם") : Lang.F("נשמרים בתיקייה: {0}", Theme.Ltr(_batchDir));
+            }
+            else
+            {
+                Subtitle = _subtitle1;
+                _batchDir = null;
+            }
+            _filesLbl.Visible = many; _onlyOne.Visible = many;
+            _destLbl.Visible = many; _destBtn.Visible = many;
+            ShowPicker(_out, !many);
+            _outSec.Text = many ? Lang.T("לאן לשמור") : Lang.T("קובץ היעד");
+            _filesLbl.Invalidate(); _destLbl.Invalidate(); _outSec.Invalidate();
+            // הכרטיסים: ״וידאו״ אם יש לפחות קובץ אחד עם תמונה, ״רק הקול״ - עם קול
+            if (_kinds[0] != null)
+            {
+                bool anyV = false, anyA = false;
+                foreach (MediaInfo f in _files) { if (f.HasVideo) anyV = true; if (f.HasAudio) anyA = true; }
+                _kinds[0].Enabled = anyV;
+                _kinds[1].Enabled = anyA;
+                _kinds[1].Sub = anyA ? Lang.T("קובץ שמע - MP3, WAV ועוד") : Lang.T("אין קול בקובץ הזה");
+                if (!anyA && _audio) _audio = false;
+            }
+            Invalidate();
+            Fill();
+        }
+
+        /// <summary>קובץ ברשימה: יומר, או למה מדלגים עליו.</summary>
+        internal sealed class Item { public MediaInfo Mi; public string Skip; }
+
+        internal List<Item> Items()
+        {
+            List<Item> r = new List<Item>();
+            foreach (MediaInfo f in _files)
+            {
+                Item it = new Item();
+                it.Mi = f;
+                string src = "";
+                try { src = Path.GetExtension(f.Path).ToLowerInvariant(); }
+                catch { }
+                if (_audio && !f.HasAudio) it.Skip = Lang.T("אין בו קול");
+                else if (!_audio && !f.HasVideo) it.Skip = Lang.T("אין בו תמונה");
+                else if (_audio && !f.HasVideo && Ext == src && Quality == 0) it.Skip = Lang.F("כבר {0}", Theme.Ltr(Ext.TrimStart('.').ToUpperInvariant()));
+                r.Add(it);
+            }
+            return r;
+        }
+
+        /// <summary>שם פנוי: לא קיים, ולא נבחר לקובץ אחר באותה עבודה (a.mp4 ו-a.mkv יוצאים a.mp3 ו-a (2).mp3).</summary>
+        private static string FreeOut(string path, HashSet<string> used)
+        {
+            string dir = Path.GetDirectoryName(path), name = Path.GetFileNameWithoutExtension(path), ext = Path.GetExtension(path);
+            string c = path;
+            for (int n = 2; File.Exists(c) || used.Contains(c.ToLowerInvariant()); n++) c = Path.Combine(dir, name + " (" + n + ")" + ext);
+            used.Add(c.ToLowerInvariant());
+            return c;
+        }
+
+        private string OutFor(MediaInfo f)
+        {
+            string dir = _batchDir ?? Path.GetDirectoryName(f.Path);
+            string src = Path.GetExtension(f.Path).ToLowerInvariant();
+            return Path.Combine(dir, Path.GetFileNameWithoutExtension(f.Path) + (src == Ext ? Lang.T(" - מומר") : "") + Ext);
         }
 
         /// <summary>״MP4 · ‏H.264 · ‏AAC״ - מה יש בקובץ עכשיו.</summary>
@@ -413,7 +609,7 @@ namespace SubtitleStudio
         private string[] Exts { get { return _audio ? ConvertPlan.AudioExts : ConvertPlan.VideoExts; } }
         internal string Ext { get { return Exts[_fmt]; } }
         internal bool AudioKind { get { return _audio; } }
-        internal bool RangeOn { get { return _audio && _a >= 0 && _b > _a && _range.Checked; } }
+        internal bool RangeOn { get { return _audio && _a >= 0 && _b > _a && _range.Checked && !Batch; } }
 
         private string SourceExt
         {
@@ -466,7 +662,8 @@ namespace SubtitleStudio
             }
             else
             {
-                showQual = ConvertPlan.CanCopy(_mi, Ext);
+                showQual = false;
+                foreach (MediaInfo f in _files) if (ConvertPlan.CanCopy(f, Ext)) showQual = true;
                 if (showQual)
                 {
                     _qual.Items.Add(Lang.T("מהיר - בלי לגעת באיכות"));
@@ -477,7 +674,7 @@ namespace SubtitleStudio
             _filling = false;
             _qualSec.Visible = showQual;
             _qual.Visible = showQual;
-            _range.Visible = _audio && _a >= 0 && _b > _a;
+            _range.Visible = _audio && _a >= 0 && _b > _a && !Batch;
             UpdateOut();
             UpdateHint();
             Restack();
@@ -531,6 +728,12 @@ namespace SubtitleStudio
             get
             {
                 if (_mi == null) return Lang.T("לא פתוח קובץ.");
+                if (Batch)
+                {
+                    string first = null;
+                    foreach (Item it in Items()) { if (it.Skip == null) return null; if (first == null) first = it.Skip; }
+                    return Lang.F("אין מה להמיר: {0}", first);
+                }
                 if (_audio && !_mi.HasAudio) return Lang.T("בקובץ הזה אין קול.");
                 if (_audio && !_mi.HasVideo && Ext == SourceExt && Quality == 0)
                     return ConvertPlan.Lossless(Ext)
@@ -553,6 +756,24 @@ namespace SubtitleStudio
         internal string Explain()
         {
             if (_mi == null) return "";
+            if (Batch)
+            {
+                int run = 0, skip = 0;
+                string why = null;
+                double mb = 0;
+                foreach (Item it in Items())
+                {
+                    if (it.Skip != null) { skip++; if (why == null) why = it.Skip; continue; }
+                    run++;
+                    if (_audio) mb += ConvertPlan.AudioMb(it.Mi, Ext, Quality, it.Mi.DurationSec);
+                }
+                string s = run == 1 ? Lang.T("יומר קובץ אחד") : Lang.F("יומרו {0} קבצים", run);
+                // סימן כיוון אחרי המפריד: בלעדיו ״0.6 MB״ וה-2 שאחריו נדבקו לרצף אחד (נמצא בצילום; כמו בשורת הגיף)
+                string sep = Lang.Rtl ? "  ·  \u200F" : "  ·  ";
+                if (_audio && mb > 0) s += sep + Lang.F("ייצאו בערך {0}", FitInfo.Mb(mb));
+                if (skip > 0) s += sep + (skip == 1 ? Lang.F("קובץ אחד יידלג ({0})", why) : Lang.F("{0} יידלגו ({1})", skip, why));
+                return s;
+            }
             if (_audio)
             {
                 double sec = RangeOn ? (_b - _a) / 1000.0 : _mi.DurationSec;
@@ -588,6 +809,7 @@ namespace SubtitleStudio
         /// <summary>הפקודה, בלי להריץ (הבדיקות ו-real-sweep).</summary>
         internal FfJob BuildJob(string outPath)
         {
+            if (Batch) return BuildBatch();
             FfJob job = new FfJob();
             job.Args = _audio
                 ? ConvertPlan.Audio(_mi, Ext, Quality, RangeOn ? _a : -1, RangeOn ? _b : -1, outPath)
@@ -595,6 +817,34 @@ namespace SubtitleStudio
             job.OutputPath = outPath;
             job.TotalMs = RangeOn ? _b - _a : _mi.DurationMs;
             job.Title = Lang.T("המרת פורמט");
+            return job;
+        }
+
+        /// <summary>כמה קבצים: שלב לכל קובץ (באורך שלו), וקובץ שנכשל לא עוצר את הבאים (<see cref="FfJob.KeepGoing"/>).</summary>
+        private FfJob BuildBatch()
+        {
+            List<string> steps = new List<string>(), names = new List<string>();
+            List<long> totals = new List<long>();
+            HashSet<string> used = new HashSet<string>();
+            string first = null;
+            foreach (Item it in Items())
+            {
+                if (it.Skip != null) continue;
+                string o = FreeOut(OutFor(it.Mi), used);
+                if (first == null) first = o;
+                steps.Add(_audio ? ConvertPlan.Audio(it.Mi, Ext, Quality, -1, -1, o) : ConvertPlan.Video(it.Mi, Ext, Copy, o));
+                names.Add(Path.GetFileName(it.Mi.Path));
+                totals.Add(it.Mi.DurationMs);
+            }
+            FfJob job = new FfJob();
+            job.Steps = steps.ToArray();
+            job.StepNames = names.ToArray();
+            job.StepTotalMs = totals.ToArray();
+            job.KeepGoing = true;
+            job.TotalMs = totals.Count > 0 ? totals[0] : 0;
+            job.OutputPath = first;
+            job.Title = Lang.T("המרת פורמט");
+            job.SavedNote = steps.Count == 1 ? Lang.T("נשמר קובץ אחד") : Lang.F("נשמרו {0} קבצים", steps.Count);
             return job;
         }
 
@@ -609,6 +859,13 @@ namespace SubtitleStudio
         protected override bool OnOk()
         {
             if (Blocked != null) return false;
+            if (Batch)
+            {
+                try { if (_batchDir != null) Directory.CreateDirectory(_batchDir); }
+                catch (Exception ex) { Ui.Error(this, Lang.T("אי אפשר לשמור שם"), ex.Message); return false; }
+                ProgressDlg.Run(_main, Lang.T("המרת פורמט"), BuildBatch());
+                return true;
+            }
             string outPath = _out.Text.Trim();
             if (outPath.Length == 0) { Ui.Error(this, Lang.T("חסר קובץ יעד"), Lang.T("בחרו לאן לשמור.")); return false; }
             // סיומת שהוקלדה ביד - הסיומת של הפורמט שנבחר (הקידוד נקבע לפיו)

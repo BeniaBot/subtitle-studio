@@ -831,11 +831,12 @@ namespace SubtitleStudio
             _timesLbl.Color = Theme.TextDim;
             _editCard.Controls.Add(_timesLbl);
 
+            // **כותרת קטנה מעל השדה** (1.12.2026, בנימין: ״הכפתורים בחלק השמאלי תחתון נראים מספיק טוב?״): עד אז ״מ־״ ו״עד״ בצד השדה - ״מ־״
+            // נראה מנותק (המקף העברי גבוה), והתוויות נשרו ראשונות כשצר. מעל השדה הן לא תופסות רוחב, ונשארות תמיד
             _startLbl = new Lbl();
-            _startLbl.Text = Lang.T("מ־");
-            _startLbl.Font = Theme.SmallBold;
-            _startLbl.Color = Theme.Text;
-            _startLbl.Align = StringAlignment.Center;
+            _startLbl.Text = Lang.T("התחלה");
+            _startLbl.Font = Theme.Small;
+            _startLbl.Color = Theme.TextDim;
             _editCard.Controls.Add(_startLbl);
 
             _startF = new Field();
@@ -850,10 +851,9 @@ namespace SubtitleStudio
             _startHere = AddHere(true);
 
             _endLbl = new Lbl();
-            _endLbl.Text = Lang.T("עד");
-            _endLbl.Font = Theme.SmallBold;
-            _endLbl.Color = Theme.Text;
-            _endLbl.Align = StringAlignment.Center;
+            _endLbl.Text = Lang.T("סוף");
+            _endLbl.Font = Theme.Small;
+            _endLbl.Color = Theme.TextDim;
             _editCard.Controls.Add(_endLbl);
 
             _endF = new Field();
@@ -912,8 +912,8 @@ namespace SubtitleStudio
             Btn b = new Btn();
             b.Text = Lang.T("מהנגן");
             b.Icon = Ico.Target;
-            // הפריסה נותנת לו 28 בלבד (hw ב-DoLayout). עם טקסט, הכפתור שמר
-            // מקום לטקסט שלא נכנס, והאייקון צויר חצי מחוץ לכפתור.
+            // **במילה, כשיש מקום** (1.12.2026): עד אז תמיד כוונת בלי מילה - ולא היה ברור מה היא עושה. ‏DoLayout מחליט: ״מהנגן״, או כוונת
+            // ברוחב 28 כשצר (אז עם טקסט הכפתור שמר מקום לטקסט שלא נכנס, והאייקון צויר חצי מחוץ לכפתור)
             b.IconOnly = true;
             b.Kind = BtnKind.Subtle;
             b.Font = Theme.Small;
@@ -1431,6 +1431,8 @@ namespace SubtitleStudio
             b.Kind = kind;
             b.Font = Theme.Small;
             b.Size = new Size(Theme.S(w), Theme.S(36));
+            // ריווח צר מהרגיל (1.12.2026): בחלון של מחשב נייד ״הקודמת״ ו״הבאה״ נשרו לחצים בלי מילים - 12 פיקסלים מכל צד, בארבעה כפתורים
+            b.PadX = Theme.S(9);
             // כמה שהתווית צריכה בשפה הזאת (עד 0.8.40 רוחב קבוע: באנגלית ״More״ לא נכנס ב-74 ונחתך ל״M...״, ובעברית היו 10-20 פיקסלים מיותרים
             // לכל כפתור - שבגללם התוויות נשרו)
             b.PrefWidth = b.NeedWidth();
@@ -1685,13 +1687,27 @@ namespace SubtitleStudio
             _listCard.SetBounds(pad, top, listW, avail);
             int headH = _listCard.HeaderH;
             LayoutQaBtn();
+            int ex = S(16);
+            int ew = listW - ex * 2;
+            // **מד קצב הקריאה בשורה משלו כשאין מקום ליד הכפתורים** (1.12.2026): עד אז הוא שמר לעצמו 84-100 פיקסלים בשורת הפעולות, ובגללו
+            // ״הקודמת״ ו״הבאה״ נשרו לחצים בלי מילים; ומתחת לשורת הפעולות נשארו 26-56 פיקסלים ריקים
+            int cpsRoom = S(84);
+            foreach (string cs in new string[] { Lang.T("מהיר מדי לקריאה"), Lang.T("קצת מהיר"), Lang.T("קצב קריאה טוב") })
+                cpsRoom = Math.Max(cpsRoom, TextRenderer.MeasureText(cs, Theme.Small, new Size(100000, 1000), TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + S(8));
+            int btnsW = 0;
+            foreach (Btn eb in _editBtns) btnsW += eb.PrefWidth + S(5);
+            bool cpsBeside = btnsW + cpsRoom <= ew;
+            int rh = S(30), capH = S(16);
+            // הגובה הקבוע: מרווח, כותרות הזמנים, הזמנים, הפעולות, (קצב הקריאה), מרווח תחתון. **השאר - לתיבת הטקסט** (54-80): עד אז היא
+            // תמיד 54, והמקום שנשאר היה חור ריק מתחת לכפתורים; עכשיו כתובית של שתי שורות נראית כולה
+            int fixedH = S(8) + S(6) + capH + S(2) + rh + S(8) + rh + (cpsBeside ? 0 : S(4) + S(18)) + S(12);
             int editH = Math.Max(S(176), Math.Min(S(206), avail / 3));
+            int textH = Math.Max(S(54), Math.Min(S(80), editH - fixedH));
+            editH = fixedH + textH;
             int listH = Math.Max(S(90), avail - headH - editH);
             _list.SetBounds(1, headH, listW - 2, listH);
             _listCard.SepY = headH + listH;
 
-            int ex = S(16);
-            int ew = listW - ex * 2;
             int ey = headH + listH + S(8);
 
             _textLbl.Visible = false;
@@ -1699,53 +1715,40 @@ namespace SubtitleStudio
 
             // התיבה עצמה חשופה (בלי מסגרת של ווינדוס); הכרטיס מצייר סביבה שדה שקוע,
             // והתיבה יושבת בתוכו עם ריווח - לא נוגעת בקו
-            _listCard.FieldRect = new Rectangle(ex, ey, ew, S(54));
-            _text.SetBounds(ex + S(10), ey + S(7), ew - S(20), S(54) - S(12));
+            _listCard.FieldRect = new Rectangle(ex, ey, ew, textH);
+            _text.SetBounds(ex + S(10), ey + S(7), ew - S(20), textH - S(12));
             _textEmptyHint.SetBounds(ex + S(10), ey + S(7), ew - S(20), S(22));
 
-            // ---------- שורת הזמנים ----------
-            // סדר הנשירה כשאין מקום: קודם כפתורי הכוונון, אחר כך התוויות,
-            // ורק בסוף מצמצמים את השדות. כל צד: תווית · − · שדה · + · ״מהסרט״
-            int ry = ey + S(54) + S(7);
-            int rh = S(30);
-            // התוויות ברוחב הטקסט (״From״ לא נכנס ב-22 שנקבעו ל״מ־״), והשדות ברוחב
-            // של שעה: ״00:02.9״ בגופן הנוכחי צריך יותר מ-62, ובעברית ספרה נחתכה
-            int lw = Math.Max(S(22), Math.Max(TextW(_startLbl.Text, _startLbl.Font), TextW(_endLbl.Text, _endLbl.Font)) + S(4));
-            // השדה: הטקסט + הריווח של Field (9 מכל צד) + שוליים של תיבת ווינדוס.
-            // ‏״00:00.0״ בגופן של השדה הוא 77 פיקסלים ב-125%, והשדה הישן (62 לוגי)
-            // חתך ספרה. במסך של 1493 אין אז מקום ל-−/+, והם נושרים ראשונים - שעה
-            // קריאה חשובה יותר מכפתור כוונון (אפשר לכוונן בגרירה על הציר).
-            int hw = S(28), nw = S(24), gapMid = S(8);
+            // ---------- הזמנים: כותרת קטנה מעל כל צד, ומתחתיה − · שדה · + · ״מהנגן״ ----------
+            // סדר הנשירה כשאין מקום: כפתורי הכוונון, אחר כך המילה ״מהנגן״ (כוונת לבד), ורק בסוף מצמצמים את השדות
+            int cy = ey + textH + S(6);
+            int ry = cy + capH + S(2);
+            // השדה ברוחב של שעה: ״00:02.9״ בגופן הנוכחי צריך יותר מ-62, ובעברית ספרה נחתכה
+            int nw = S(24), gapMid = S(12);
             int fw = Math.Max(S(62), TextW("00:00.0", _startF.Box.Font) + S(22));
-            bool showNudge = true, showLbls = true;
-
-            int side = (lw + S(2)) + (nw + S(2)) + fw + S(2) + (nw + S(2)) + hw;
-            if (side * 2 + gapMid > ew)
+            int hereWords = Math.Max(TextW(_startHere.Text, Theme.Small), TextW(_endHere.Text, Theme.Small)) + S(20);
+            int hereIcon = S(28);
+            bool showNudge = true, words = true;
+            Func<int> sideW = delegate { return (showNudge ? (nw + S(2)) * 2 : 0) + fw + S(2) + (words ? hereWords : hereIcon); };
+            if (sideW() * 2 + gapMid > ew) showNudge = false;
+            if (sideW() * 2 + gapMid > ew) words = false;
+            if (sideW() * 2 + gapMid > ew)
             {
-                showNudge = false;
-                side = (lw + S(2)) + fw + S(2) + hw;
-            }
-            if (side * 2 + gapMid > ew)
-            {
-                showLbls = false;
-                side = fw + S(2) + hw;
-            }
-            if (side * 2 + gapMid > ew)
-            {
-                int over = side * 2 + gapMid - ew;
+                int over = sideW() * 2 + gapMid - ew;
                 fw = Math.Max(S(52), fw - (over + 1) / 2);
-                side = fw + S(2) + hw;
             }
-
-            _startLbl.Visible = showLbls;
-            _endLbl.Visible = showLbls;
+            int hw = words ? hereWords : hereIcon;
+            foreach (Btn hb in new Btn[] { _startHere, _endHere }) { hb.IconOnly = !words; hb.Icon = words ? Ico.None : Ico.Target; hb.Invalidate(); }
+            _startLbl.Visible = true;
+            _endLbl.Visible = true;
             _startMinus.Visible = showNudge;
             _startPlus.Visible = showNudge;
             _endMinus.Visible = showNudge;
             _endPlus.Visible = showNudge;
 
+            int side = sideW();
             int rx = ex + ew;
-            if (showLbls) { _startLbl.SetBounds(rx - lw, ry + S(6), lw, S(18)); rx -= lw + S(2); }
+            _startLbl.SetBounds(rx - side, cy, side, capH);
             if (showNudge) { _startMinus.SetBounds(rx - nw, ry, nw, rh); rx -= nw + S(2); }
             _startF.SetBounds(rx - fw, ry, fw, rh);
             rx -= fw + S(2);
@@ -1753,7 +1756,7 @@ namespace SubtitleStudio
             _startHere.SetBounds(rx - hw, ry, hw, rh);
             rx -= hw + gapMid;
 
-            if (showLbls) { _endLbl.SetBounds(rx - lw, ry + S(6), lw, S(18)); rx -= lw + S(2); }
+            _endLbl.SetBounds(rx - side, cy, side, capH);
             if (showNudge) { _endMinus.SetBounds(rx - nw, ry, nw, rh); rx -= nw + S(2); }
             _endF.SetBounds(rx - fw, ry, fw, rh);
             rx -= fw + S(2);
@@ -1761,22 +1764,19 @@ namespace SubtitleStudio
             _endHere.SetBounds(rx - hw, ry, hw, rh);
 
             // ---------- שורת הפעולות ----------
-            // RTL: הפעולות מתחילות מימין, ומדד קצב הקריאה יושב במה שנשאר משמאל
-            int ry2 = ry + rh + S(6);
+            int ry2 = ry + rh + S(8);
             int iconOnlyW = S(36);
-            // המקום של מד הקריאה - לפי הנוסח הארוך שלו בשפה הזאת (״Good reading pace״ ארוך מ-84 ונחתך)
-            int cpsRoom = S(84);
-            foreach (string s in new string[] { Lang.T("מהיר מדי לקריאה"), Lang.T("קצת מהיר"), Lang.T("קצב קריאה טוב") })
-                cpsRoom = Math.Max(cpsRoom, TextRenderer.MeasureText(s, Theme.Small, new Size(100000, 1000), TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + S(8));
-
-            // התוויות נושרות לפי מה שהאייקון שלו מובן לבד: קודם החצים (״הבאה״, ״הקודמת״), אחר כך ״עוד״, ״מחיקה״ אחרונה.
+            // התוויות נושרות לפי מה שהאייקון שלו מובן לבד (מ-1.12.2026 - ״עוד״ ראשון, ראו editDrop). ״מחיקה״ אחרונה.
             // תווית שנעלמת מכולם בבת אחת הופכת את השורה לחידה. **עד 0.8.40 ״עוד״ נשר ראשון** - ובחלון של מחשב נייד (1493 ב-125%)
             // נשאר ממנו חץ קטן בלי מסגרת, בזמן שההודעות אומרות ״עוד ← לחלק לשתי כתוביות״.
             int needed = 0;
             foreach (Btn b in _editBtns) { b.IconOnly = false; needed += b.PrefWidth + S(5); }
             if (_editBtns.Count > 3) _editBtns[3].Icon = Ico.ChevronDown;
-            int[] editDrop = { 2, 1, 3, 0 };       // הבאה, הקודמת, עוד, מחיקה (הסדר ב-AddEdit)
-            for (int k = 0; k < editDrop.Length && needed > ew - cpsRoom; k++)
+            int actRoom = cpsBeside ? ew - cpsRoom : ew;
+            // **1.12.2026: ״עוד״ נושר ראשון** - לכפתור ״⋯״ עם מסגרת (סימן מוכר, והחלוקה והחיבור בתפריט שלו); החצים אחריו. בנימין שאל על
+            // החצים בלי מילים - בחלון צר (1280 ב-125%) הם היו הראשונים לאבד את ״הקודמת״ ו״הבאה״
+            int[] editDrop = { 3, 2, 1, 0 };       // עוד, הבאה, הקודמת, מחיקה (הסדר ב-AddEdit)
+            for (int k = 0; k < editDrop.Length && needed > actRoom; k++)
             {
                 if (editDrop[k] >= _editBtns.Count) continue;
                 Btn b = _editBtns[editDrop[k]];
@@ -1796,7 +1796,9 @@ namespace SubtitleStudio
                 bx2 -= S(5);
             }
             _durLbl.Visible = false;
-            _cpsLbl.SetBounds(ex, ry2 + S(6), Math.Max(S(50), bx2 - ex - S(4)), S(18));
+            // ליד הכפתורים (בצד השני) כשיש מקום; אחרת שורה משלו מתחתם, בצד שבו מתחילים לקרוא
+            if (cpsBeside) { _cpsLbl.Align = StringAlignment.Far; _cpsLbl.SetBounds(ex, ry2 + S(6), Math.Max(S(50), bx2 - ex - S(4)), S(18)); }
+            else { _cpsLbl.Align = StringAlignment.Near; _cpsLbl.SetBounds(ex, ry2 + rh + S(4), ew, S(18)); }
 
             // ---------- שמאל: סרט + ניגון + פס קול + כפתור אחד ----------
             _videoCard.SetBounds(leftX, top, leftW, avail);

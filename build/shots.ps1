@@ -177,6 +177,8 @@ $forms = @(
     # ״המרת פורמט״: וידאו, ורק הקול עם קטע מסומן
     @{ n = 'Convert';     make = { NewOf 'ConvertDlg' @($null, $mi, [int64]-1, [int64]-1, [int]-1) } },
     @{ n = 'ConvertAudio'; make = { NewOf 'ConvertDlg' @($null, $mi, [int64]1000, [int64]6000, [int]1) } },
+    # כמה קבצים (2.12.2026): הקובץ הפתוח ועוד שלושה מתיקיית הדוגמאות - וידאו בלי קול (יידלג ב״רק הקול״), ושני קובצי קול
+    @{ n = 'ConvertMany'; make = { $cd = NewOf 'ConvertDlg' @($null, $mi, [int64]-1, [int64]-1, [int]1); $gd = Split-Path $media -Parent; [void]$cd.GetType().GetMethod('AddFiles', $IN).Invoke($cd, @(,[string[]]@((Join-Path $gd 'silent.mp4'), (Join-Path $gd 'tiny-0.3s.mp3'), (Join-Path $gd 'tiny-0.3s.wav')))); $cd } },
     # תפריט ״כלים״ האמיתי (MainForm.VideoMenuItems) עם קובץ - בלי OpenMedia: הנגן שלו נשאר חי ותקע את הצילום
     @{ n = 'ToolsMenu';   make = { $mm = MainWith 1200 800 $false; (TY 'MainForm').GetField('_mi', $IN).SetValue($mm, $mi); $its = (TY 'MainForm').GetMethod('VideoMenuItems', $IN).Invoke($mm, @()); [Activator]::CreateInstance((TY 'PopupMenu'), $IN -bor [Reflection.BindingFlags]::CreateInstance, $null, @($its, [int]350), $null) } },
     @{ n = 'Trim';        make = { NewOf 'CutDlg' @($null, $mi, $doc, $null, $null) } },
