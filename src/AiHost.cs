@@ -277,7 +277,7 @@ namespace SubtitleStudio
 
             // **השמות עצמם בהגדרה** (0.8.15): ״תקטין לוואטסאפ״ ניחש ״דחיסה לוואטסאפ״, נכשל, וביקש את הרשימה - סבב נוסף (נמדד 12.10, 56 שניות)
             List<string> toolNames = new List<string>();
-            foreach (MediaTool mt in MediaTools.All()) toolNames.Add(mt.Name);
+            foreach (MediaTool mt in MediaTools.All()) if (mt.Parent == null) toolNames.Add(mt.Name);
             t.Add(new AiTool("run_media_tool", "מפעיל כלי על הקובץ הפתוח - סרט או קובץ קול: הקטנה, דחיסה, עוצמה, המרה, דחיסה, מהירות, סיבוב, היפוך, GIF, חילוץ פס קול ועוד")
                 .P("tool", "string", "שם הכלי, בדיוק אחד מאלה: " + string.Join(" | ", toolNames.ToArray()) + ". בלי שם - נפתחת רשימת הכלים"));
 
@@ -1241,12 +1241,15 @@ namespace SubtitleStudio
             string want = c.Str("tool", "").Trim();
             if (want.Length > 0)
             {
+                // גם שם קודם (״התאמה לגודל קובץ מבוקש״, ״חילוץ הפסקול לקובץ אודיו״ - 1.12.2026 נכנסו לכלים אחרים): נפתח הכלי שלו, על הדרך שלו
+                int wantMode;
+                MediaTool exact = ToolsDlg.Find(want, out wantMode);
                 foreach (MediaTool t in MediaTools.All())
                 {
-                    if (!string.Equals(t.Name, want, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (t != exact && !string.Equals(t.Name, want, StringComparison.OrdinalIgnoreCase)) continue;
                     string no1 = ToolsDlg.Unfit(t, _mi);
                     if (no1 != null) { r["error"] = no1; return r; }
-                    string name = t.Name;
+                    string name = t == exact ? want : t.Name;
                     long a = _tl.InPoint, b = _tl.OutPoint, pos = _engine.Position;
                     MediaInfo mi = _mi;
                     _aiLastWinCat = AiPerms.Media;
@@ -1962,6 +1965,7 @@ namespace SubtitleStudio
             List<object> arr = new List<object>();
             foreach (MediaTool t in MediaTools.All())
             {
+                if (t.Parent != null) continue;
                 Dictionary<string, object> d = new Dictionary<string, object>();
                 d["name"] = t.Name;
                 d["what"] = t.Desc;

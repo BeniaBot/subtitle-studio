@@ -465,17 +465,31 @@ namespace SubtitleStudio
             zonesItem.Enabled = _mi != null && _mi.HasVideo;
             items.Add(zonesItem);
 
-            items.Add(MenuItem.Group(Lang.T("המרה ועיבוד")));
-            MenuItem fitItem = MenuItem.Make(Lang.T("הקטנה לגודל מבוקש"),
-                Lang.T("למשל ״שייכנס ל-200MB לוואטסאפ/גוגל ׳אט״ - באיכות הכי טובה שנכנסת"), Ico.Download,
-                delegate { OpenFitSize(); }).Cat(AiPerms.Media);
-            fitItem.Enabled = _mi != null;
-            items.Add(fitItem);
-            MenuItem toolsItem = MenuItem.Make(Lang.T("כלים נוספים"), Lang.T("המרה, דחיסה, מהירות, עוצמת שמע, חיבור קבצים ועוד"), Ico.Sliders,
-                delegate { OpenTools(); }).Cat(AiPerms.Media);
-            items.Add(toolsItem);
+            // **הכלים הרציניים כאן, והשאר ב״כלים נוספים״** (1.12.2026, בנימין: ״להעביר כמה דברים מ'כלים נוספים' ל'כלים': המרה וגיף (בנוסף
+            // לחיתוך קטעים, הקטנת הנפח לכל סוגיה, וטשטוש וצנזורה)... נחלק בין הכלים הרציניים, השימושיים והמושקעים לבין סתם כלים שמגיעים על
+            // הדרך״). עד אז ״הקטנה לגודל מבוקש״ היה כאן וגם ברשימה, ליד ״דחיסה״ ו״וואטסאפ״ - שלושתם עכשיו ״הקטנת הקובץ״ אחד.
+            items.Add(MenuItem.Group(Lang.T("שיתוף והמרה")));
+            MenuItem shrinkItem = MenuItem.Make(Lang.T("הקטנת הקובץ"),
+                Lang.T("לפי איכות, לגודל מבוקש או לוואטסאפ - וידאו או קול"), Ico.Download,
+                delegate { OpenMainTool(Lang.T("הקטנת הקובץ")); }).Cat(AiPerms.Media);
+            shrinkItem.Enabled = _mi != null;
+            items.Add(shrinkItem);
+            MenuItem convItem = MenuItem.Make(Lang.T("המרת פורמט"),
+                Lang.T("לסוג קובץ אחר - וידאו, או רק הקול (MP3, WAV ועוד)"), Ico.Refresh,
+                delegate { OpenMainTool(Lang.T("המרת פורמט")); }).Cat(AiPerms.Media);
+            convItem.Enabled = _mi != null;
+            items.Add(convItem);
+            MenuItem gifItem = MenuItem.Make(Lang.T("יצירת GIF"),
+                Lang.T("אנימציה מהקטע המסומן - רואים אותה ואת המשקל לפני השמירה"), Ico.Sparkles,
+                delegate { OpenMainTool(Lang.T("יצירת GIF מהקטע המסומן")); }).Cat(AiPerms.Media);
+            gifItem.Enabled = _mi != null && _mi.HasVideo;
+            items.Add(gifItem);
 
-            items.Add(MenuItem.Group(Lang.T("מידע")));
+            items.Add(MenuItem.Group(Lang.T("עוד")));
+            MenuItem toolsItem = MenuItem.Make(Lang.T("כלים נוספים"), Lang.T("מהירות, עוצמת שמע, ניקוי רעש, חיבור קבצים, סיבוב ועוד"), Ico.Sliders,
+                delegate { OpenTools(); }).Cat(AiPerms.Media);
+            toolsItem.Enabled = _mi != null;
+            items.Add(toolsItem);
             MenuItem infoItem = MenuItem.Make(Lang.T("פרטי הקובץ"), Lang.T("אורך, גודל, איכות וערוצים"), Ico.Info,
                 delegate { ShowMediaInfo(); }).Cat(AiPerms.ReadOnly);
             items.Add(infoItem);
@@ -3591,11 +3605,15 @@ namespace SubtitleStudio
             return true;
         }
 
-        /// <summary>קיצור ישיר לכלי הנפוץ ביותר - הקטנה לגודל מבוקש.</summary>
-        private void OpenFitSize()
+        /// <summary>לחלון הגיף - הכתוביות והעיצוב שעל המסך (כתוביות בתוך הגיף, 1.12.2026).</summary>
+        internal List<Cue> CurrentCues { get { return _doc.Cues; } }
+        internal SubStyle CurrentStyle { get { return _style; } }
+
+        /// <summary>כלי מהתפריט ״כלים״ עצמו (הקטנה, המרה, GIF) - ישר לחלון שלו.</summary>
+        private void OpenMainTool(string name)
         {
             if (_mi == null) return;
-            ToolsDlg.RunNamed(this, Lang.T("התאמה לגודל קובץ מבוקש"), _mi, _tl.InPoint, _tl.OutPoint, _engine.Position);
+            ToolsDlg.RunNamed(this, name, _mi, _tl.InPoint, _tl.OutPoint, _engine.Position);
         }
 
         private void OpenTools()

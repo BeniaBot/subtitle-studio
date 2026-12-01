@@ -82,8 +82,25 @@ namespace SubtitleStudio
         /// עד 0.8.8 ״התאמה לגודל״ אמרה ״הקובץ כבר קטן מהגודל הזה״ - והכפתור הפיק קובץ באותו גודל, ב-480p במקום
         /// 720p; ו״שינוי רזולוציה״ ל-720p על סרטון של 720p קודד אותו מחדש לקובץ כבד פי 2.6 (נמדד 8.10).</summary>
         public Func<ToolCtx, string> Block;
-        /// <summary>לכלי יש חלון משלו במקום <see cref="ToolRunDlg"/> (״יצירת GIF״: תצוגה חיה וגודל אמיתי). מקבל: החלון הראשי, הקובץ, הטווח.</summary>
-        public Func<MainForm, MediaInfo, long, long, Dlg> OwnDialog;
+        /// <summary>לכלי יש חלון משלו במקום <see cref="ToolRunDlg"/> (״יצירת GIF״: תצוגה חיה וגודל אמיתי). מקבל: החלון הראשי, הקובץ, הטווח,
+        /// ומספר הדרך שהחלון נפתח עליה (‏-1 - ברירת המחדל; ״המרת פורמט״ שנפתחה בשם ״חילוץ הפסקול״ - ״רק הקול״).</summary>
+        public Func<MainForm, MediaInfo, long, long, int, Dlg> OwnDialog;
+
+        /// <summary>**בתפריט ״כלים״ עצמו**, לא ברשימה של ״כלים נוספים״ (1.12.2026, בנימין: ״לחלק בין הכלים הרציניים, השימושיים והמושקעים
+        /// לבין סתם כלים שמגיעים על הדרך״): הקטנת הקובץ, המרת פורמט ו-GIF.</summary>
+        public bool Main;
+        /// <summary>**כלי עם כמה דרכים** - כרטיס לכל דרך בראש החלון (״הקטנת הקובץ״: לפי איכות / לגודל מבוקש / לוואטסאפ). עד 1.12.2026 אלה היו
+        /// שלושה כלים נפרדים, ו״הקטנה לגודל מבוקש״ גם בתפריט וגם ברשימה (בנימין: ״יש ממש כפילות בכלים... אפשר להכניס בהגדרות של האחד״).</summary>
+        public MediaTool[] Modes;
+        /// <summary>הכלי שהדרך הזאת שייכת לו (null - כלי לעצמו). דרך לא מוצגת ברשימות; פתיחה בשם שלה פותחת את הכלי שלה עליה.</summary>
+        public MediaTool Parent;
+        /// <summary>השם והשורה הקטנה בכרטיס של הדרך.</summary>
+        public string ModeName = "", ModeSub = "";
+        /// <summary>שמות קודמים - העוזר, והרגל של מי שזוכר אותם. כל שם - הדרך שהחלון נפתח עליה (``AliasModes``).</summary>
+        public string[] Aliases;
+        public int[] AliasModes;
+        /// <summary>מה שהעוזר צריך לדעת על חלון משלו (``AiKnow``) - הוא לא רואה בו פרמטר אחד כמו בחלון הכללי.</summary>
+        public string AiNote;
     }
 
     /// <summary>תוצאת החישוב של "כמה איכות נכנסת בגודל הזה".</summary>
@@ -403,26 +420,8 @@ namespace SubtitleStudio
             };
             t.Add(norm);
 
-            MediaTool ext = new MediaTool();
-            ext.Group = Lang.T("קול");
-            ext.Name = Lang.T("חילוץ הפסקול לקובץ אודיו");
-            ext.Desc = Lang.T("שומר את הקול בלבד - נוח לתמלול או להאזנה");
-            ext.Icon = Ico.Mic;
-            ext.ParamKind = 2;
-            ext.Options = new string[] { Lang.T("MP3 באיכות מרבית (נפוץ)"), Lang.T("WAV - ללא דחיסה כלל"), Lang.T("M4A (AAC) באיכות מרבית") };
-            ext.ParamLabel = Lang.T("סוג הקובץ");
-            ext.ExtFor = delegate (int i) { return i == 0 ? ".mp3" : (i == 1 ? ".wav" : ".m4a"); };
-            ext.OutSuffix = Lang.T(" - אודיו");
-            ext.UseRange = true;
-            ext.NeedsAudio = true;
-            // בקובץ קול זה ״המרת פורמט״ (עם כל הפורמטים) - אין שם ״פסקול״ לחלץ
-            ext.NeedsVideo = true;
-            ext.Build = delegate (ToolCtx c)
-            {
-                string enc = c.Opt == 0 ? "-codec:a libmp3lame -q:a 0" : (c.Opt == 1 ? "-codec:a pcm_s16le" : "-codec:a aac -b:a 256k");
-                return c.RangeIn() + "-i " + Ff.Q(c.In) + " " + c.RangeOut() + "-vn -sn -dn " + enc + " " + Ff.Q(c.Out);
-            };
-            t.Add(ext);
+            // ״חילוץ הפסקול לקובץ אודיו״ - **נכנס ל״המרת פורמט״** (1.12.2026, בנימין: ״יש כפילות בין המרה לבין חילוץ הפסקול לאודיו״): ״רק הקול״
+            // בחלון ההמרה, עם שישה פורמטים ובחירת איכות במקום שלושה. השם הישן פותח את ההמרה על ״רק הקול״ (``Aliases``).
 
             MediaTool mute = new MediaTool();
             mute.Group = Lang.T("קול");
@@ -501,90 +500,20 @@ namespace SubtitleStudio
             t.Add(music);
 
             MediaTool conv = new MediaTool();
+            // **״המרת פורמט״ - חלון משלו** (1.12.2026, ``DlgConvert.cs``; בנימין: ״אין שם המרה נורמלית מ-MP4 ל-MP3, וכן הלאה, כל מיני פורמטים
+            // נוספים״): וידאו לשישה סוגים, או רק הקול לשישה, ואיכות לבחירה. עד אז שלוש אפשרויות (MP4, ‏MKV, ‏MP4 מהיר), והקול - בכלי נפרד
             conv.Group = Lang.T("שיתוף והקטנה");
+            conv.Main = true;
             conv.Name = Lang.T("המרת פורמט");
-            conv.Desc = Lang.T("לשנות את סוג הקובץ, כדי שייפתח בכל מקום - וידאו או קול");
+            conv.Desc = Lang.T("לסוג קובץ אחר - וידאו, או רק הקול (MP3, WAV ועוד)");
             conv.Icon = Ico.Refresh;
-            conv.ParamKind = 2;
-            conv.Options = new string[]
-            {
-                Lang.T("MP4 - נפתח בכל מכשיר (לוקח זמן)"),
-                Lang.T("MKV - מהיר, בלי לגעת באיכות"),
-                Lang.T("MP4 מהיר - בלי לגעת באיכות")
-            };
-            conv.ParamLabel = Lang.T("פורמט היעד");
-            // **קובץ קול - פורמטים של קול** (0.8.48). עד אז החלון הציע להפוך MP3 ל-MP4 או ל-MKV, בלי אף פורמט קול
-            conv.OptionsFor = delegate (MediaInfo mi)
-            {
-                if (!AudioOnly(mi)) return conv.Options;
-                return new string[]
-                {
-                    Lang.T("MP3 - נפתח בכל מכשיר"), Lang.T("M4A (AAC) - לאייפון ולמחשב"), Lang.T("WAV - בלי דחיסה, קובץ גדול"),
-                    Lang.T("FLAC - דחיסה בלי אובדן איכות"), Lang.T("OGG - קטן מאוד, לא כל נגן פותח")
-                };
-            };
-            conv.ExtForMi = delegate (MediaInfo mi, int i) { return AudioOnly(mi) ? AudioExt(i) : i == 1 ? ".mkv" : ".mp4"; };
-            conv.OutSuffix = Lang.T(" - מומר");
-            // **MP4 שכבר נפתח בכל מקום - ״MP4 מהיר״.** עד 0.8.11 תמיד קידוד מחדש, שלא משפר כלום ורק לוקח זמן (docs/EXPERIMENTS.md)
-            conv.DefFor = delegate (MediaInfo mi) { return AudioOnly(mi) ? 0 : Mp4Ready(mi) ? 2 : 0; };
-            conv.Block = delegate (ToolCtx c)
-            {
-                if (AudioOnly(c.Mi))
-                {
-                    string src = "";
-                    try { src = Path.GetExtension(c.Mi.Path).ToLowerInvariant(); }
-                    catch { }
-                    return src == AudioExt(c.Opt)
-                        ? Lang.F("הקובץ כבר {0}. כדי להקטין אותו - ״דחיסה״ או ״התאמה לגודל קובץ מבוקש״.", Theme.Ltr(src.TrimStart('.').ToUpperInvariant()))
-                        : null;
-                }
-                if (c.Mi == null || !c.Mi.HasVideo) return null;
-                // ״MP4 מהיר״ על WMV, ‏WEBM של VP8, ‏OGV - ‏ffmpeg נכשל בשגיאה סתומה
-                if (c.Opt == 2 && !Mp4Copyable(c.Mi))
-                    return Lang.T("התמונה או הקול בקובץ הזה בצורה ש-MP4 לא מקבל כמו שהיא. ״MP4 - נפתח בכל מכשיר״ ימיר אותם.");
-                MediaStream v = c.Mi.FirstVideo();
-                if (c.Opt == 1 && v != null && v.Codec.ToLowerInvariant().StartsWith("rv"))
-                    return Lang.T("MKV לא מקבל את התמונה של RealMedia כמו שהיא. ״MP4 - נפתח בכל מכשיר״ ימיר אותה.");
-                return null;
-            };
-            conv.Hint = delegate (ToolCtx c)
-            {
-                if (AudioOnly(c.Mi))
-                {
-                    string e = AudioExt(c.Opt);
-                    if (AudioCopyable(c.Mi, e)) return Lang.T("תוך שניות, בלי שום שינוי באיכות: הקול מועתק כמו שהוא.");
-                    if (e == ".wav" || e == ".flac")
-                        return Lossless(c.Mi) ? Lang.T("בלי שום אובדן איכות.") : Lang.T("הקובץ יגדל, והאיכות לא תשתפר: הקול במקור כבר דחוס.");
-                    return Lang.T("באיכות של המקור, כמה שהפורמט מאפשר.");
-                }
-                if (c.Mi == null || !c.Mi.HasVideo) return "";
-                if (c.Opt == 0)
-                    return Mp4Ready(c.Mi)
-                        ? Lang.T("הקובץ כבר MP4 שנפתח בכל מקום - המרה מלאה לא תשפר אותו, רק תיקח זמן. לעותק מהיר - ״MP4 מהיר״.")
-                        : Lang.T("התמונה והקול מומרים לצורה שנפתחת בכל מקום. לוקח זמן, ובאיכות הכי גבוהה.");
-                if (c.Opt == 1) return Lang.T("תוך שניות, בלי שום שינוי באיכות. אבל לא כל טלפון פותח MKV.");
-                return Lang.T("תוך שניות, בלי שום שינוי באיכות: התמונה והקול מועתקים כמו שהם.");
-            };
-            conv.Build = delegate (ToolCtx c)
-            {
-                // קובץ קול (גם עם תמונת עטיפה): בלי ערוץ תמונה. עד 0.8.1 העטיפה קודדה כסרט
-                // של פריים אחד, וההמרה נכשלה
-                if (c.Mi != null && !c.Mi.HasVideo)
-                {
-                    string ae = "";
-                    try { ae = Path.GetExtension(c.Out).ToLowerInvariant(); }
-                    catch { }
-                    return "-i " + Ff.Q(c.In) + " " + (CoverArgs(c).Length > 0 ? CoverArgs(c) : "-vn ") +
-                           (AudioCopyable(c.Mi, ae) ? "-c:a copy" : Burn.AudioFor(c.Out, c.Mi)) + " " + Ff.Q(c.Out);
-                }
-                // כל ערוצי הקול וכתוביות הטקסט נשארים (0.8.11; עד אז רק הערוץ הראשון, והכתוביות ירדו - נמצא בניסוי על MKV)
-                if (c.Opt == 0)
-                    return "-i " + Ff.Q(c.In) + " " + CopyMaps(c.Mi, true) + Burn.MaxVideoFor(c.Mi, 0) + " " + Burn.AudioFor(c.Out, c.Mi) + " " +
-                           CopySubCodecs(c.Mi, true) + "-movflags +faststart " + Ff.Q(c.Out);
-                bool mp4 = Path.GetExtension(c.Out).ToLowerInvariant() == ".mp4";
-                return Burn.CopyInputFlags(c.Mi) + "-i " + Ff.Q(c.In) + " " + CopyMaps(c.Mi, mp4) + "-c copy " + CopySubCodecs(c.Mi, mp4) +
-                       (mp4 ? "-movflags +faststart " : "") + Ff.Q(c.Out);
-            };
+            conv.UseRange = true;
+            conv.Aliases = new string[] { Lang.T("חילוץ הפסקול לקובץ אודיו") };
+            conv.AliasModes = new int[] { 1 };
+            conv.OwnDialog = delegate (MainForm m, MediaInfo mi, long a, long b, int mode) { return new ConvertDlg(m, mi, a, b, mode); };
+            conv.AiNote = "בחלון: ״מה לשמור״ - וידאו / רק הקול (בקובץ קול אין את השאלה); ״פורמט״ - כפתורים: לווידאו MP4, MKV, WEBM, MOV, AVI, WMV; " +
+                          "לקול MP3, M4A, WAV, FLAC, OGG, OPUS; ״איכות״ - לווידאו מהיר (העתקה) / המרה מלאה, לקול הכי טובה / גבוהה / רגילה / קטנה / לדיבור; " +
+                          "״רק הקטע המסומן״ - בקול, כשיש סימון על הציר";
             t.Add(conv);
 
             MediaTool res = new MediaTool();
@@ -643,10 +572,10 @@ namespace SubtitleStudio
                     if (f.DurationSec <= 0.5) return "";
                     return Lang.F("ייצא בערך {0} (עכשיו {1})", FitInfo.Mb(f.OutMb), FitInfo.Mb(f.SourceMb)) + "  ·  " + f.QualityWord();
                 }
-                if (c.Mi == null || c.Mi.SizeBytes <= 0) return Lang.T("לגודל מדויק - ״התאמה לגודל קובץ מבוקש״.");
+                if (c.Mi == null || c.Mi.SizeBytes <= 0) return Lang.T("לגודל מדויק - ״לגודל מבוקש״ למעלה.");
                 // התקרה היא של התמונה; הקול והמעטפת מוסיפים - נמדד על שלושה סרטונים: 0.90/0.75/0.46 מול תקרות 0.85/0.7/0.4
                 long est = (long)(c.Mi.SizeBytes * CompK[Math.Max(0, Math.Min(2, c.Opt))] * 1.1);
-                return Lang.F("ייצא בערך {0} (עכשיו {1}). לגודל מדויק - ״התאמה לגודל קובץ מבוקש״.",
+                return Lang.F("ייצא בערך {0} (עכשיו {1}). לגודל מדויק - ״לגודל מבוקש״ למעלה.",
                               Theme.Ltr(MediaInfo.FormatSize(est)), Theme.Ltr(MediaInfo.FormatSize(c.Mi.SizeBytes)));
             };
             comp.Build = delegate (ToolCtx c)
@@ -1022,8 +951,28 @@ namespace SubtitleStudio
             gif.OutSuffix = "";
             // **חלון משלו** (1.12.2026, ``DlgGif.cs``): הגיף נוצר כשהחלון נפתח ומתנגן בו, וליד כל גודל - המשקל האמיתי. המקודד - ``GifEncoder.cs``
             // (עד 0.8.48: ‏palettegen של ffmpeg, לוח צבעים אחד לכל הגיף - ראו docs/EXPERIMENTS.md סעיף 6). הגבולות - ``GifDlg.Blocked``
-            gif.OwnDialog = delegate (MainForm m, MediaInfo mi, long a, long b) { return new GifDlg(m, mi, a, b); };
+            gif.OwnDialog = delegate (MainForm m, MediaInfo mi, long a, long b, int mode) { return new GifDlg(m, mi, a, b); };
+            gif.Main = true;
+            gif.AiNote = "בחלון: הגיף נוצר לבד ומתנגן; ״גודל״ - קטן / בינוני / גדול, עם המשקל האמיתי; ״שמירה״ שומר את מה שמוצג";
             t.Add(gif);
+
+            // **״הקטנת הקובץ״ - כלי אחד עם שלוש דרכים** (1.12.2026). בנימין: ״יש ממש כפילות בכלים, גם 'הקטנה לגודל מבוקש' (בכלים) וגם
+            // בכלים נוספים שוב... והכנה לשליחה בוואטסאפ וגם דחיסה... את כל זה אפשר להכניס בהגדרות של האחד״. שלושת הכלים נשארו כמו שהם
+            // (הפקודות נמדדו - docs/EXPERIMENTS.md), ועכשיו הם דרכים בחלון אחד; השמות הישנים פותחים אותו על הדרך שלהם.
+            MediaTool shrink = new MediaTool();
+            shrink.Group = Lang.T("שיתוף והקטנה");
+            shrink.Main = true;
+            shrink.Name = Lang.T("הקטנת הקובץ");
+            shrink.Desc = Lang.T("קובץ קטן יותר לשליחה ולשמירה - וידאו או קול");
+            shrink.Icon = Ico.Download;
+            comp.ModeName = Lang.T("לפי איכות"); comp.ModeSub = Lang.T("קצת, בינוני או הרבה");
+            fit.ModeName = Lang.T("לגודל מבוקש"); fit.ModeSub = Lang.T("בוחרים כמה ישקול");
+            phone.ModeName = Lang.T("לוואטסאפ"); phone.ModeSub = Lang.T("נפתח בכל טלפון");
+            shrink.Modes = new MediaTool[] { comp, fit, phone };
+            foreach (MediaTool m in shrink.Modes) m.Parent = shrink;
+            shrink.Aliases = new string[] { Lang.T("הקטנה לגודל מבוקש") };
+            shrink.AliasModes = new int[] { 1 };
+            t.Add(shrink);
 
             // יציב: ‏List.Sort לא שומר על הסדר של שווים, ועד 0.8.34 ההשוואה החזירה 0 לכל שני כלים מאותה קבוצה
             List<MediaTool> orig = new List<MediaTool>(t);
@@ -1056,7 +1005,7 @@ namespace SubtitleStudio
             {
                 Lang.T("הכנה לשליחה בוואטסאפ"), Lang.T("התאמה לגודל קובץ מבוקש"), Lang.T("דחיסה - הקטנת נפח הקובץ"), Lang.T("המרת פורמט"),
                 Lang.T("שינוי מהירות"), Lang.T("חיבור שני קבצים"), Lang.T("דהייה בהתחלה ובסוף"), Lang.T("היפוך לאחור (ריוורס)"),
-                Lang.T("חילוץ הפסקול לקובץ אודיו"), Lang.T("שינוי עוצמת השמע"), Lang.T("ניקוי רעש רקע מהקול"), Lang.T("איזון עוצמה אוטומטי"),
+                Lang.T("שינוי עוצמת השמע"), Lang.T("ניקוי רעש רקע מהקול"), Lang.T("איזון עוצמה אוטומטי"),
                 Lang.T("הוספת מוזיקת רקע"), Lang.T("החלפת הפסקול"), Lang.T("בחירת ערוץ שמע"), Lang.T("הסרת הקול מהווידאו"),
                 Lang.T("שינוי רזולוציה"), Lang.T("סיבוב הווידאו"), Lang.T("יצירת GIF מהקטע המסומן"), Lang.T("שמירת התמונה שעל המסך")
             };
@@ -1095,6 +1044,8 @@ namespace SubtitleStudio
                 MediaTool captured = tool;
                 // בקובץ קול - רק מה שעובד על קול. עד 0.8.48 חצי מהרשימה הייתה כבויה (״אין ערוץ וידאו בקובץ״)
                 if (tool.NeedsVideo && (mi == null || !mi.HasVideo)) continue;
+                // מה שבתפריט ״כלים״ עצמו, ודרכים של כלי אחר - לא כאן (1.12.2026: עד אז ״הקטנה לגודל מבוקש״ גם בתפריט וגם כאן)
+                if (tool.Main || tool.Parent != null) continue;
                 if (tool.Group != group)
                 {
                     group = tool.Group;
@@ -1139,10 +1090,31 @@ namespace SubtitleStudio
             d.Dispose();
         }
 
-        /// <summary>החלון של הכלי: שלו (<see cref="MediaTool.OwnDialog"/>), או הכללי.</summary>
+        /// <summary>החלון של הכלי: שלו (<see cref="MediaTool.OwnDialog"/>), או הכללי. דרך של כלי אחר (<see cref="MediaTool.Parent"/>) - החלון של
+        /// הכלי שלה, פתוח עליה.</summary>
         internal static Dlg Open(MainForm main, MediaTool t, MediaInfo mi, long a, long b, long pos)
         {
-            return t.OwnDialog != null ? t.OwnDialog(main, mi, t.UseRange ? a : -1, t.UseRange ? b : -1) : new ToolRunDlg(main, t, mi, a, b, pos);
+            return OpenAt(main, t, mi, a, b, pos, -1);
+        }
+
+        /// <summary><see cref="Open"/> על דרך מסוימת (‏-1 - ברירת המחדל). שם אחר ולא עומס: הבדיקות מחפשות את Open לפי השם.</summary>
+        internal static Dlg OpenAt(MainForm main, MediaTool t, MediaInfo mi, long a, long b, long pos, int mode)
+        {
+            if (t.Parent != null) return OpenAt(main, t.Parent, mi, a, b, pos, Array.IndexOf(t.Parent.Modes, t));
+            return t.OwnDialog != null ? t.OwnDialog(main, mi, t.UseRange ? a : -1, t.UseRange ? b : -1, mode) : new ToolRunDlg(main, t, mi, a, b, pos, mode);
+        }
+
+        /// <summary>הכלי בשם הזה - גם שם קודם (<see cref="MediaTool.Aliases"/>), ואז <paramref name="mode"/> היא הדרך שהשם הזה אומר.</summary>
+        internal static MediaTool Find(string name, out int mode)
+        {
+            mode = -1;
+            List<MediaTool> all = MediaTools.All();
+            foreach (MediaTool t in all) if (t.Name == name) return t;
+            foreach (MediaTool t in all)
+                if (t.Aliases != null)
+                    for (int i = 0; i < t.Aliases.Length; i++)
+                        if (t.Aliases[i] == name) { mode = t.AliasModes != null && i < t.AliasModes.Length ? t.AliasModes[i] : -1; return t; }
+            return null;
         }
 
         /// <summary>למה הכלי לא מתאים לקובץ הפתוח (null = מתאים). **גם כשפותחים אותו ישירות** - מהתפריט או מהעוזר: עד 0.8.48 רק הרשימה
@@ -1157,24 +1129,25 @@ namespace SubtitleStudio
         /// <summary>פתיחת כלי בודד ישירות, בלי לעבור דרך רשימת הכלים.</summary>
         public static void RunNamed(MainForm main, string name, MediaInfo mi, long a, long b, long pos)
         {
-            foreach (MediaTool t in MediaTools.All())
-            {
-                if (t.Name != name) continue;
-                string no = Unfit(t, mi);
-                if (no != null) { Ui.Info(main, t.Name, no); return; }
-                Dlg d = Open(main, t, mi, a, b, pos);
-                d.ShowDialog(main);
-                d.Dispose();
-                return;
-            }
+            int mode;
+            MediaTool t = Find(name, out mode);
+            if (t == null) return;
+            string no = Unfit(t, mi);
+            if (no != null) { Ui.Info(main, t.Name, no); return; }
+            Dlg d = OpenAt(main, t, mi, a, b, pos, mode);
+            d.ShowDialog(main);
+            d.Dispose();
         }
     }
 
-    /// <summary>הפעלת כלי בודד: פרמטר אחד + קובץ יעד.</summary>
+    /// <summary>הפעלת כלי בודד: פרמטר אחד + קובץ יעד. **כלי עם כמה דרכים** (<see cref="MediaTool.Modes"/>) - כרטיס לכל דרך בראש החלון,
+    /// והפקדים של הדרך שנבחרה מתחתיו.</summary>
     internal class ToolRunDlg : Dlg
     {
         private readonly MainForm _main;
-        private readonly MediaTool _tool;
+        /// <summary>הכלי שנפתח (השם בכותרת); <see cref="_tool"/> - הדרך שנבחרה בו, או הוא עצמו.</summary>
+        private readonly MediaTool _root;
+        private MediaTool _tool;
         private readonly MediaInfo _mi;
         private readonly long _a, _b, _pos;
         private Slider _slider;
@@ -1184,11 +1157,35 @@ namespace SubtitleStudio
         private Field _out;
         private Btn _ok;
 
-        public ToolRunDlg(MainForm main, MediaTool tool, MediaInfo mi, long a, long b, long pos)
-            : base(tool.Name, tool.Icon, 540)
+        /// <summary>הפקדים של כל דרך, כדי להציג רק את של הנבחרת.</summary>
+        private sealed class ModeUi
         {
-            _main = main; _tool = tool; _mi = mi; _a = a; _b = b; _pos = pos;
+            public Slider Slider;
+            public Combo Combo;
+            public Field File;
+            public readonly List<Control> Cs = new List<Control>();
+        }
+        private ModeUi[] _ui;
+        private Btn[] _modeBtns;
+        private int _mode = -1;
+        /// <summary>הדרך האחרונה שנבחרה בכל כלי - עד סוף ההפעלה (מי שמקטין לוואטסאפ, מקטין לוואטסאפ גם בקובץ הבא).</summary>
+        private static readonly Dictionary<string, int> LastMode = new Dictionary<string, int>();
+
+        public ToolRunDlg(MainForm main, MediaTool tool, MediaInfo mi, long a, long b, long pos) : this(main, tool, mi, a, b, pos, -1) { }
+
+        public ToolRunDlg(MainForm main, MediaTool tool, MediaInfo mi, long a, long b, long pos, int mode)
+            : base(tool.Name, tool.Icon, tool.Modes != null ? 560 : 540)
+        {
+            _main = main; _root = tool; _tool = tool; _mi = mi; _a = a; _b = b; _pos = pos;
             Subtitle = tool.Desc;
+
+            if (tool.Modes != null)
+            {
+                int last;
+                if (mode < 0 && LastMode.TryGetValue(tool.Name, out last)) mode = last;
+                _mode = Math.Max(0, Math.Min(tool.Modes.Length - 1, mode));
+                ModeCards();
+            }
 
             if (tool.UseRange)
             {
@@ -1199,48 +1196,129 @@ namespace SubtitleStudio
                 Row(l, 32, 6);
             }
 
-            if (tool.ParamKind == 1)
+            bool anyHint;
+            if (tool.Modes != null)
             {
-                Section(tool.ParamLabel);
-                _slider = new Slider();
-                double[] rg = tool.RangeFor != null ? tool.RangeFor(mi) : null;
-                _slider.Min = rg != null ? rg[0] : tool.Min; _slider.Max = rg != null ? rg[1] : tool.Max;
-                _slider.Value = rg != null ? rg[2] : tool.Def; _slider.Step = rg != null ? rg[3] : tool.Step;
-                _slider.Suffix = tool.Suffix;
-                // אפשר גם להקליד ערך מדויק (0.8.9): המספר שבצד הוא שדה
-                _slider.Editable = true;
-                _slider.TypeMin = double.IsNaN(tool.TypeMin) ? tool.TypeMin : Math.Min(tool.TypeMin, _slider.Min); _slider.TypeMax = tool.TypeMax;
-                if (tool.Hint != null || tool.Block != null) _slider.ValueChanged += delegate { UpdateHint(); };
-                Row(_slider, 30, tool.Presets != null ? 6 : 14);
-                if (tool.Presets != null) PresetRow(tool.Presets);
+                _ui = new ModeUi[tool.Modes.Length];
+                anyHint = false;
+                for (int i = 0; i < tool.Modes.Length; i++)
+                {
+                    _ui[i] = Params(tool.Modes[i]);
+                    if (tool.Modes[i].Hint != null || tool.Modes[i].Block != null) anyHint = true;
+                }
+                _tool = tool.Modes[_mode];
             }
-            else if (tool.ParamKind == 2 && OptionsOf(tool, mi) != null)
+            else
             {
-                Section(tool.ParamLabel);
-                _combo = new Combo();
-                _combo.Items.AddRange(OptionsOf(tool, mi));
-                _combo.SelectedIndex = FirstUsable(tool.DefFor != null ? tool.DefFor(mi) : tool.DefOption);
-                _combo.SelectedIndexChanged += delegate { UpdateOut(); UpdateHint(); };
-                Row(_combo, 32, 14);
-            }
-            else if (tool.ParamKind == 3)
-            {
-                Section(tool.ParamLabel);
-                _fileField = FilePicker(Lang.T("בחרו קובץ"), "", tool.FileFilterFor != null ? tool.FileFilterFor(mi) : tool.FileFilter, false);
+                ModeUi u = Params(tool);
+                _slider = u.Slider; _combo = u.Combo; _fileField = u.File;
+                anyHint = tool.Hint != null || tool.Block != null;
             }
 
-            if (tool.Hint != null || tool.Block != null)
+            if (anyHint)
             {
                 _hintLbl = Hint("");
                 Row(_hintLbl, 38, 10);
             }
 
             Section(Lang.T("קובץ היעד"));
-            _out = FilePicker(Lang.T("נתיב קובץ היעד"), Suggest(_combo != null ? _combo.SelectedIndex : tool.DefOption), Lang.T("כל הקבצים|*.*"), true);
+            _out = FilePicker(Lang.T("נתיב קובץ היעד"), "", Lang.T("כל הקבצים|*.*"), true);
 
             _ok = Buttons(Lang.T("הפעלה"), Ico.Play, Lang.T("ביטול"));
-            UpdateHint();
+            if (_ui != null) ShowMode(_mode);
+            else
+            {
+                _out.Text = Suggest(_combo != null ? _combo.SelectedIndex : tool.DefOption);
+                UpdateHint();
+            }
         }
+
+        /// <summary>הכרטיסים של הדרכים - כמו הגדלים ב״יצירת GIF״: הנבחר מסומן, ומתחת לכל אחד שורה קטנה.</summary>
+        private void ModeCards()
+        {
+            int n = _root.Modes.Length, gap = Theme.S(8), w = (ContentW - gap * (n - 1)) / n, h = Theme.S(56);
+            _modeBtns = new Btn[n];
+            for (int k = 0; k < n; k++)
+            {
+                int kk = k;
+                Btn s = new Btn();
+                s.Text = _root.Modes[k].ModeName;
+                s.Sub = _root.Modes[k].ModeSub;
+                s.Kind = BtnKind.Subtle;
+                s.Radio = true;
+                s.Font = Theme.UiBold;
+                // מימין לשמאל: הראשון מימין (Theme.MirrorLayout הופך לאנגלית)
+                s.SetBounds(Pad + ContentW - w - k * (w + gap), Y, w, h);
+                s.Click += delegate { if (kk != _mode) ShowMode(kk); };
+                Controls.Add(s);
+                _modeBtns[k] = s;
+            }
+            Y += h + Theme.S(14);
+        }
+
+        /// <summary>הפקדים של כלי (או של דרך): פס, רשימה או קובץ - כל מה שנוסף לחלון בדרך, כדי להסתיר יחד.</summary>
+        private ModeUi Params(MediaTool tool)
+        {
+            ModeUi u = new ModeUi();
+            int before = Controls.Count;
+            MediaTool keep = _tool;
+            _tool = tool;                                          // FirstUsable ו-Ctx קוראים את הכלי הנוכחי
+            if (tool.ParamKind == 1)
+            {
+                Section(tool.ParamLabel);
+                Slider sl = new Slider();
+                double[] rg = tool.RangeFor != null ? tool.RangeFor(_mi) : null;
+                sl.Min = rg != null ? rg[0] : tool.Min; sl.Max = rg != null ? rg[1] : tool.Max;
+                sl.Value = rg != null ? rg[2] : tool.Def; sl.Step = rg != null ? rg[3] : tool.Step;
+                sl.Suffix = tool.Suffix;
+                // אפשר גם להקליד ערך מדויק (0.8.9): המספר שבצד הוא שדה
+                sl.Editable = true;
+                sl.TypeMin = double.IsNaN(tool.TypeMin) ? tool.TypeMin : Math.Min(tool.TypeMin, sl.Min); sl.TypeMax = tool.TypeMax;
+                if (tool.Hint != null || tool.Block != null) sl.ValueChanged += delegate { UpdateHint(); };
+                Row(sl, 30, tool.Presets != null ? 6 : 14);
+                _slider = sl;
+                if (tool.Presets != null) PresetRow(tool.Presets);
+                u.Slider = sl;
+            }
+            else if (tool.ParamKind == 2 && OptionsOf(tool, _mi) != null)
+            {
+                Section(tool.ParamLabel);
+                Combo cb = new Combo();
+                cb.Items.AddRange(OptionsOf(tool, _mi));
+                _combo = cb;
+                cb.SelectedIndex = FirstUsable(tool.DefFor != null ? tool.DefFor(_mi) : tool.DefOption);
+                cb.SelectedIndexChanged += delegate { UpdateOut(); UpdateHint(); };
+                Row(cb, 32, 14);
+                u.Combo = cb;
+            }
+            else if (tool.ParamKind == 3)
+            {
+                Section(tool.ParamLabel);
+                u.File = FilePicker(Lang.T("בחרו קובץ"), "", tool.FileFilterFor != null ? tool.FileFilterFor(_mi) : tool.FileFilter, false);
+            }
+            for (int i = before; i < Controls.Count; i++) u.Cs.Add(Controls[i]);
+            _tool = keep;
+            return u;
+        }
+
+        /// <summary>עוברים לדרך <paramref name="k"/>: הפקדים שלה בלבד, ההסבר שלה, ושם הקובץ בסיומת שלה.</summary>
+        internal void ShowMode(int k)
+        {
+            if (_ui == null) return;
+            _mode = k;
+            LastMode[_root.Name] = k;
+            _tool = _root.Modes[k];
+            for (int i = 0; i < _ui.Length; i++)
+                foreach (Control c in _ui[i].Cs) c.Visible = i == k;
+            _slider = _ui[k].Slider; _combo = _ui[k].Combo; _fileField = _ui[k].File;
+            for (int i = 0; i < _modeBtns.Length; i++) { _modeBtns[i].Checked = i == k; _modeBtns[i].Invalidate(); }
+            _out.Text = Suggest(_combo != null ? _combo.SelectedIndex : _tool.DefOption);
+            UpdateHint();
+            Restack();
+        }
+
+        /// <summary>הדרך שנבחרה (‏-1 - כלי בלי דרכים).</summary>
+        internal int Mode { get { return _ui != null ? _mode : -1; } }
 
         private static string[] OptionsOf(MediaTool tool, MediaInfo mi)
         {
@@ -1402,7 +1480,7 @@ namespace SubtitleStudio
             else if (File.Exists(outPath) && !Ui.Confirm(this, Lang.T("הקובץ קיים"), Lang.T("להחליף את הקובץ הקיים?"), Lang.T("להחליף"), Lang.T("ביטול"))) return false;
 
             FfJob job = BuildJob(outPath);
-            ProgressDlg.Run(_main, _tool.Name, job);
+            ProgressDlg.Run(_main, _root.Name, job);
             return true;
         }
 
@@ -1423,7 +1501,7 @@ namespace SubtitleStudio
             else job.Args = _tool.Build(c);
             job.OutputPath = outPath;
             job.TotalMs = c.HasRange ? (c.B - c.A) : (_mi != null ? _mi.DurationMs : 0);
-            job.Title = _tool.Name;
+            job.Title = _root.Name;
             return job;
         }
     }
