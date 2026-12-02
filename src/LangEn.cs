@@ -2185,6 +2185,9 @@ namespace SubtitleStudio
             "נשמר קובץ אחד", "One file saved",
             "נשמרו {0} קבצים", "{0} files saved",
             "אי אפשר לשמור שם", "Cannot save there",
+            "תחילת הקטע", "Start of the section",
+            "סוף הקטע", "End of the section",
+            "הקטע ארוך מדקה - GIF כזה יוצא ענק. קצרו אותו בפס שמתחת לתמונה, עד דקה (ולשיתוף - עד 15 שניות).", "The section is longer than a minute - such a GIF comes out huge. Shorten it on the bar under the picture, to a minute (for sharing - up to 15 seconds).",
         };
 
         public static void Fill(Dictionary<string, string> d)

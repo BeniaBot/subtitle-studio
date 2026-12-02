@@ -24,7 +24,16 @@ namespace SubtitleStudio
 
         private readonly MainForm _main;
         private readonly MediaInfo _mi;
-        private readonly long _from, _dur;
+        private long _from, _dur;
+        private readonly long _full;
+        // **הקטע - בחלון עצמו** (2.12.2026, בנימין: ״איך אני אמור לסמן קטע ליצירת גיף? באיזה חלון בדיוק?״): עד אז רק על הציר בחלון הראשי
+        // (I/O), ומי שרצה קטע אחר סגר, סימן ופתח שוב. פס עם שתי ידיות ושני שדות זמן; שינוי - הגיף נוצר מחדש
+        private readonly GifRangeBar _bar;
+        private readonly Field _fromF, _toF;
+        private readonly System.Windows.Forms.Timer _rangeTimer = new System.Windows.Forms.Timer();
+        private bool _syncing;
+        /// <summary>וידאו ארוך מדקה בלי סימון: הקטע שהחלון נפתח עליו - מהמקום של הנגן, באורך הזה.</summary>
+        internal const long DefaultMs = 5000;
         private readonly GifView _view;
         private readonly Lbl _stats, _note;
         private readonly Btn[] _sizes = new Btn[3];
@@ -59,18 +68,52 @@ namespace SubtitleStudio
             : base(Lang.T("יצירת GIF"), Ico.Sparkles, 600)
         {
             _main = main; _mi = mi; _cues = cues; _style = style;
+            _full = mi != null ? mi.DurationMs : 0;
+            if (_full > 0 && b > _full) b = _full;                         // קטע לא יוצא מהקובץ
             bool range = a >= 0 && b > a;
+            // וידאו ארוך מדקה בלי סימון: חמש שניות מהמקום של הנגן (עד כאן - ״סמנו על הציר קטע קצר״, וחלון חסום)
+            if (!range && _full > MaxSec * 1000 && mi != null && mi.HasVideo)
+            {
+                long pos = main != null ? main.PlayerPosition : 0;
+                a = Math.Max(0, Math.Min(pos, _full - DefaultMs));
+                b = Math.Min(_full, a + DefaultMs);
+                range = true;
+            }
             _from = range ? a : 0;
-            _dur = range ? b - a : (mi != null ? mi.DurationMs : 0);
-            Subtitle = range
-                ? Lang.F("מהקטע המסומן: {0} – {1}  ·  {2}", Tc.Short(a), Tc.Short(b), Seconds(_dur))
-                : Lang.F("כל הווידאו  ·  {0}", Seconds(_dur));
+            _dur = range ? b - a : _full;
+            Subtitle = RangeTitle();
             _tmp = Path.Combine(Ff.TempDir(), "gif-" + Guid.NewGuid().ToString("N").Substring(0, 8));
 
             _view = new GifView();
             _view.CropDone += delegate { EndCrop(true); };
             _view.CropCancel += delegate { EndCrop(false); };
-            Row(_view, 300, 8);
+            Row(_view, 270, 10);
+
+            // הקטע: [התחלה] ━━●━━━━●━━ [סוף]. הזמן בפס משמאל לימין, כמו בציר הראשי - ולכן ההתחלה משמאל בשתי השפות (הפריסה
+            // משתקפת לאנגלית - כאן מחשבים בעברית את מה שישתקף)
+            {
+                int fh = Theme.S(30), fw = Theme.S(84), rgap = Theme.S(10);
+                bool startLeft = Lang.Rtl;
+                _fromF = new Field(); _fromF.Ltr = true; _fromF.Placeholder = "00:00.0";
+                _toF = new Field(); _toF.Ltr = true; _toF.Placeholder = "00:00.0";
+                _fromF.SetBounds(startLeft ? Pad : Pad + ContentW - fw, Y, fw, fh);
+                _toF.SetBounds(startLeft ? Pad + ContentW - fw : Pad, Y, fw, fh);
+                Ui.Tip.SetToolTip(_fromF.Box, Lang.T("תחילת הקטע"));
+                Ui.Tip.SetToolTip(_toF.Box, Lang.T("סוף הקטע"));
+                _bar = new GifRangeBar();
+                _bar.Duration = Math.Max(1, _full);
+                _bar.Start = _from; _bar.End = _from + _dur;
+                _bar.SetBounds(Pad + fw + rgap, Y, ContentW - fw * 2 - rgap * 2, fh);
+                Controls.Add(_fromF); Controls.Add(_bar); Controls.Add(_toF);
+                Y += fh + Theme.S(8);
+                _bar.Changed += delegate { ShowRange(_bar.Start, _bar.End, true); };
+                _bar.Committed += delegate { _rangeTimer.Stop(); ApplyRange(_bar.Start, _bar.End); };
+                _fromF.Box.TextChanged += delegate { if (!_syncing) Typed(); };
+                _toF.Box.TextChanged += delegate { if (!_syncing) Typed(); };
+                _rangeTimer.Interval = 700;
+                _rangeTimer.Tick += delegate { _rangeTimer.Stop(); ApplyRange(_bar.Start, _bar.End); };
+                ShowRange(_from, _from + _dur, false);
+            }
 
             _stats = Hint("");
             _stats.Wrap = false;
@@ -112,6 +155,68 @@ namespace SubtitleStudio
             FormClosed += delegate { Cleanup(); };
         }
 
+        /// <summary>מתחת לכותרת: הקטע והאורך שלו.</summary>
+        private string RangeTitle()
+        {
+            return _from > 0 || _dur < _full
+                ? Lang.F("מהקטע המסומן: {0} – {1}  ·  {2}", Tc.Short(_from), Tc.Short(_from + _dur), Seconds(_dur))
+                : Lang.F("כל הווידאו  ·  {0}", Seconds(_dur));
+        }
+
+        /// <summary>הקטע בשדות ובכותרת (בזמן גרירה - בלי ליצור מחדש).</summary>
+        private void ShowRange(long a, long b, bool live)
+        {
+            _syncing = true;
+            _fromF.Text = Tc.Short(a);
+            _toF.Text = Tc.Short(b);
+            _syncing = false;
+            if (live)
+            {
+                Subtitle = _from == a && _dur == b - a ? RangeTitle()
+                    : Lang.F("מהקטע המסומן: {0} – {1}  ·  {2}", Tc.Short(a), Tc.Short(b), Seconds(b - a));
+                Invalidate(new Rectangle(0, 0, ClientSize.Width, HeadH));
+            }
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex TimeRx =
+            new System.Text.RegularExpressions.Regex(@"^\s*(\d+:)?\d{1,2}(:\d{1,2})?([.,]\d+)?\s*$|^\s*\d+([.,]\d+)?\s*$");
+
+        /// <summary>הוקלד זמן: רק ערך שלם ועקבי (״5״ בדרך ל-״50״ לא הופך את הקטע), ואז - אחרי רגע בלי הקלדה - יוצרים מחדש.</summary>
+        private void Typed()
+        {
+            if (!TimeRx.IsMatch(_fromF.Text) || !TimeRx.IsMatch(_toF.Text)) return;
+            long a = Tc.Parse(_fromF.Text), b = Tc.Parse(_toF.Text);
+            if (a < 0 || b > _full || b - a < GifRangeBar.MinMs) return;
+            _bar.Start = a; _bar.End = b; _bar.Invalidate();
+            ShowRangeTitleOnly(a, b);
+            _rangeTimer.Stop(); _rangeTimer.Start();
+        }
+
+        private void ShowRangeTitleOnly(long a, long b)
+        {
+            Subtitle = Lang.F("מהקטע המסומן: {0} – {1}  ·  {2}", Tc.Short(a), Tc.Short(b), Seconds(b - a));
+            Invalidate(new Rectangle(0, 0, ClientSize.Width, HeadH));
+        }
+
+        /// <summary>קטע חדש: התמונה הראשונה שלו, הכתוביות שבו, והגיף מחדש (או למה אי אפשר - יותר מדקה).</summary>
+        internal void ApplyRange(long a, long b)
+        {
+            if (_saved) return;
+            a = Math.Max(0, a); b = Math.Min(_full, b);
+            if (b - a < GifRangeBar.MinMs) return;
+            if (a == _from && b - a == _dur) { ShowRange(a, b, true); return; }
+            _from = a; _dur = b - a;
+            _bar.Start = a; _bar.End = b; _bar.Invalidate();
+            ShowRange(a, b, false);
+            Subtitle = RangeTitle();
+            Invalidate(new Rectangle(0, 0, ClientSize.Width, HeadH));
+            if (_view.Poster != null) { _view.Poster.Dispose(); _view.Poster = null; }
+            Restart();
+        }
+
+        internal long From { get { return _from; } }
+        internal long Duration { get { return _dur; } }
+
         internal static string Seconds(long ms)
         {
             double s = ms / 1000.0;
@@ -152,9 +257,7 @@ namespace SubtitleStudio
                     return OutSec > MaxOutSec
                         ? Lang.F("כך ייצא GIF של {0} - ענק. לבחור מהירות רגילה או בלי בומרנג, או לסמן קטע קצר יותר.", Seconds((long)(OutSec * 1000)))
                         : null;
-                return _from > 0 || (_dur < (_mi != null ? _mi.DurationMs : 0))
-                    ? Lang.T("הקטע המסומן ארוך מדקה - GIF כזה יוצא ענק. סמנו קטע של עד דקה (ולשיתוף - עד 15 שניות).")
-                    : Lang.T("לא סומן קטע, והווידאו ארוך מדקה - GIF של כל הווידאו יוצא ענק. סמנו על הציר קטע קצר (I ו-O), עד דקה.");
+                return Lang.T("הקטע ארוך מדקה - GIF כזה יוצא ענק. קצרו אותו בפס שמתחת לתמונה, עד דקה (ולשיתוף - עד 15 שניות).");
             }
         }
 
@@ -618,6 +721,7 @@ namespace SubtitleStudio
             if (!SelfVisible(_note)) { _note.Visible = true; Restack(); }
             foreach (Btn s in _sizes) s.Enabled = false;
             foreach (Btn s in _opts) if (s != null) s.Enabled = false;
+            _bar.Enabled = false; _fromF.Enabled = false; _toF.Enabled = false;
             _ok.Text = Lang.T("סגירה");
             _ok.Icon = Ico.Check;
             _ok.Invalidate();
@@ -645,6 +749,7 @@ namespace SubtitleStudio
         private void Cleanup()
         {
             _closing = true;
+            _rangeTimer.Stop();
             _gen++;
             _view.Clear();
             if (_view.Poster != null) { _view.Poster.Dispose(); _view.Poster = null; }
@@ -652,6 +757,99 @@ namespace SubtitleStudio
             for (int k = 0; k < 3; k++)
                 if (_made[k] != null) { try { File.Delete(_made[k]); } catch { } _made[k] = null; }
             DeleteSubs();
+        }
+    }
+
+    /// <summary>פס הקטע בחלון הגיף (2.12.2026): כל הווידאו, והקטע מודגש עם ידית בכל קצה. גוררים ידית - קצה; גוררים את הקטע - מזיזים אותו
+    /// כמו שהוא; לחיצה מחוץ לקטע - הקצה הקרוב קופץ לשם. ‏<see cref="Changed"/> בזמן הגרירה, <see cref="Committed"/> כשעוזבים.
+    /// הזמן משמאל לימין בשתי השפות, כמו ציר הזמן הראשי.</summary>
+    internal class GifRangeBar : SurfaceControl
+    {
+        public long Duration = 1, Start, End;
+        public const long MinMs = 500;
+        public event EventHandler Changed, Committed;
+        private int _drag = -1;                  // 0 התחלה, 1 סוף, 2 הזזה
+        private long _downMs, _s0, _e0;
+
+        public GifRangeBar()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            RightToLeft = RightToLeft.No;
+        }
+
+        private float Pad { get { return Theme.S(9); } }
+        private float X(long ms) { return Pad + (float)(ms / (double)Math.Max(1, Duration)) * (Width - Pad * 2); }
+        private long Ms(int x) { return (long)Math.Round(Math.Max(0, Math.Min(1, (x - Pad) / (double)Math.Max(1, Width - Pad * 2))) * Duration); }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (!Enabled || e.Button != MouseButtons.Left) return;
+            float near = Theme.S(10);
+            _downMs = Ms(e.X); _s0 = Start; _e0 = End;
+            if (Math.Abs(e.X - X(End)) <= near && Math.Abs(e.X - X(End)) <= Math.Abs(e.X - X(Start))) _drag = 1;
+            else if (Math.Abs(e.X - X(Start)) <= near) _drag = 0;
+            else if (e.X > X(Start) && e.X < X(End)) _drag = 2;
+            else { _drag = e.X < X(Start) ? 0 : 1; Move(e.X); }
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (_drag < 0)
+            {
+                float near = Theme.S(10);
+                Cursor = Math.Abs(e.X - X(Start)) <= near || Math.Abs(e.X - X(End)) <= near ? Cursors.SizeWE
+                       : e.X > X(Start) && e.X < X(End) ? Cursors.SizeAll : Cursors.Hand;
+                return;
+            }
+            Move(e.X);
+        }
+
+        private void Move(int x)
+        {
+            long ms = Ms(x);
+            if (_drag == 0) Start = Math.Max(0, Math.Min(ms, End - MinMs));
+            else if (_drag == 1) End = Math.Min(Duration, Math.Max(ms, Start + MinMs));
+            else
+            {
+                long len = _e0 - _s0, d = ms - _downMs;
+                long a = Math.Max(0, Math.Min(Duration - len, _s0 + d));
+                Start = a; End = a + len;
+            }
+            Invalidate();
+            if (Changed != null) Changed(this, EventArgs.Empty);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (_drag < 0) return;
+            _drag = -1;
+            if (Committed != null) Committed(this, EventArgs.Empty);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            Theme.Smooth(g);
+            float th = Theme.S(8), cy = Height / 2f;
+            RectangleF track = new RectangleF(Pad, cy - th / 2, Width - Pad * 2, th);
+            Theme.FillRound(g, track, th / 2, Theme.Mix(Theme.PanelAlt, Theme.Border, 0.5f));
+            float x1 = X(Start), x2 = X(End);
+            Color acc = Enabled ? Theme.Accent : Theme.Mix(Theme.Accent, Theme.Panel, 0.5f);
+            RectangleF sel = new RectangleF(x1, cy - th / 2 - Theme.S(2), Math.Max(2, x2 - x1), th + Theme.S(4));
+            Theme.FillRound(g, sel, Theme.S(4), Theme.Mix(acc, Theme.Panel, 0.35f));
+            float hw = Theme.S(8), hh = Height - Theme.S(6);
+            foreach (float hx in new float[] { x1, x2 })
+            {
+                RectangleF h = new RectangleF(hx - hw / 2, (Height - hh) / 2, hw, hh);
+                using (SolidBrush sh = new SolidBrush(Color.FromArgb(Theme.Dark ? 90 : 40, 0, 0, 0)))
+                    g.FillRectangle(sh, h.X + 1, h.Y + 1, h.Width, h.Height);
+                Theme.FillRound(g, h, Theme.S(3), acc);
+                using (Pen grip = new Pen(Color.FromArgb(200, 255, 255, 255), 1f))
+                    g.DrawLine(grip, hx, h.Y + Theme.S(7), hx, h.Bottom - Theme.S(7));
+            }
         }
     }
 

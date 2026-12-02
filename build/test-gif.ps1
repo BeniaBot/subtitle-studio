@@ -2,7 +2,7 @@
 # המקודד על פריימים שנבנים כאן: קובץ תקין, פריימים זהים מתאחדים, עד 256 צבעים - בדיוק. היצירה על קבצים שנוצרים כאן במנוע
 # (רגיל, עומד, מסובב, קול בלבד): מידות, מספר פריימים, קטע, ביטול, קובץ שלא קיים, תיקייה בעברית. החלון: יצירה, שלושת הגדלים
 # ברקע, מעבר בין גדלים, שמירה (וגם ״לשמור כשיהיה מוכן״), ניקוי הזמניים, קטע ארוך מדקה, קובץ קול, ואנגלית.
-# צפוי: 60 בדיקות (42, ועוד 18 של העריכה - מהירות, כיוון, חיתוך, כתוביות; 1.12.2026).
+# צפוי: 64 בדיקות (42, ועוד 18 של העריכה - מהירות, כיוון, חיתוך, כתוביות; 1.12.2026; ועוד 4 של הקטע בחלון - 2.12.2026).
 $ErrorActionPreference = 'Stop'
 $env:SUBSTUDIO_TEST = '1'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -187,14 +187,25 @@ $d = [Activator]::CreateInstance($gt, $IN -bor [Reflection.BindingFlags]::Create
 Check 'שם בלי סיומת - נשמר כ-.gif' (Test-Path (Join-Path $work 'noext.gif')) ''
 $d.Close(); $d.Dispose()
 
-# יותר מדקה: חסום, עם הסבר בתצוגה
+# יותר מדקה. **2.12.2026 - הקטע נבחר בחלון עצמו:** וידאו ארוך בלי סימון נפתח על חמש שניות מהמקום של הנגן (עד אז - חסום, ״סמנו על הציר״)
 $mil = Probe $long
 $d = [Activator]::CreateInstance($gt, $IN -bor [Reflection.BindingFlags]::CreateInstance, $null, @($null, $mil, [long]-1, [long]-1), $null)
 [void]$d.Handle
+Check 'וידאו של 70 שניות בלי קטע: נפתח על חמש שניות (מהנגן; בבדיקה - מההתחלה), לא חסום' ($null -eq $gt.GetProperty('Blocked', $IN).GetValue($d, $null) -and (F $d '_from') -eq 0 -and (F $d '_dur') -eq 5000) ('' + (F $d '_from') + ' / ' + (F $d '_dur'))
+Check '...והקטע בשדות ובפס: 00:00.0 עד 00:05.0' ((F $d '_fromF').Text -eq '00:00.0' -and (F $d '_toF').Text -eq '00:05.0' -and (F $d '_bar').End -eq 5000 -and (F $d '_bar').Duration -eq $mil.DurationMs) ((F $d '_fromF').Text + ' - ' + (F $d '_toF').Text)
+# מאריכים בפס לשנייה 62: חסום, וההסבר אומר לקצר בפס
+[void](Call $d 'ApplyRange' @([long]0, [long]62000))
 $bl = $gt.GetProperty('Blocked', $IN).GetValue($d, $null)
-Check 'וידאו של 70 שניות בלי קטע: חסום, ואומר לסמן עד דקה' ($bl -match 'עד דקה' -and $bl -notmatch 'חצי דקה') $bl
-Check '...״שמירה״ כבויה, וההסבר בתצוגה' (-not (F $d '_ok').Enabled -and (F $d '_view').Message -eq $bl) ''
-$d.Dispose()
+Check 'הקטע הוארך ל-62 שניות: חסום, ״שמירה״ כבויה, וההסבר בתצוגה אומר לקצר בפס' ($bl -match 'בפס' -and $bl -match 'דקה' -and $bl -notmatch 'חצי דקה' -and -not (F $d '_ok').Enabled -and (F $d '_view').Message -eq $bl -and (F $d '_bar').Enabled) $bl
+# הקלדה בשדה: אחרי רגע בלי הקלדה - הקטע החדש, והגיף נוצר מחדש
+(F $d '_toF').Text = '00:03.0'
+$typed = Pump { (F $d '_dur') -eq 3000 } 4000
+Check 'הקלדה של סוף בשדה (00:03.0): אחרי רגע - קטע של 3 שניות, לא חסום, ונוצר מחדש' ($typed -and $null -eq $gt.GetProperty('Blocked', $IN).GetValue($d, $null) -and (F $d '_working') -eq 1) ('' + (F $d '_dur'))
+$ready3 = Pump { $null -ne (F $d '_made')[1] } 60000
+Check '...והגיף של 3 שניות: 36 פריימים (12 לשנייה)' ($ready3 -and [Math]::Abs((F $d '_res')[1].Frames - 36) -le 1) ('' + (F $d '_res')[1].Frames)
+(F $d '_fromF').Text = '00:'
+Check 'ערך חלקי בשדה (״00:״ באמצע הקלדה) - לא משנה כלום' ((F $d '_bar').Start -eq 0 -and (F $d '_dur') -eq 3000) ''
+$d.Close(); $d.Dispose()
 $d = [Activator]::CreateInstance($gt, $IN -bor [Reflection.BindingFlags]::CreateInstance, $null, @($null, $mil, [long]1000, [long]61500), $null)
 Check 'קטע מסומן של 60.5 שניות: חסום' ($null -ne $gt.GetProperty('Blocked', $IN).GetValue($d, $null)) ''
 $d.Dispose()
