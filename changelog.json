@@ -2,6 +2,17 @@
   "_comment": "יומן שינויים קריא-למכונה. כל פריט מתויג major/feature/fix, וכך אפשר לנסח תקציר שמתקצר ככל שהקפיצה גדולה יותר. נקרא ע\"י Updater.Changelog דרך raw.githubusercontent.com. סדר יורד.",
   "versions": [
     {
+      "v": "0.8.50",
+      "date": "2026-12-02",
+      "items": [
+        {
+          "t": "feature",
+          "s": "יצירת GIF: בוחרים את הקטע בחלון עצמו - פס עם שתי ידיות ושדות זמן מתחת לתמונה, והגיף נוצר מחדש לבד. וידאו ארוך בלי סימון נפתח על חמש שניות מהמקום של הנגן",
+          "en": "Make a GIF: choose the section in the window itself - a bar with two handles and time fields under the picture, and the GIF is made again by itself. A long video with nothing marked opens on five seconds from where the player is"
+        }
+      ]
+    },
+    {
       "v": "0.8.49",
       "date": "2026-12-02",
       "items": [

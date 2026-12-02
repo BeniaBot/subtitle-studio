@@ -10,7 +10,9 @@
 #  - After: test-update (the live release) and test-upgrade-real from the previous tag.
 # Traps it already avoids: cmd /c needs the FULL path of build.cmd; a helper named "PS" is the Get-Process alias.
 # Never closes Binyamin's installed Subtext - only copies running from this repo's dist.
-param([Parameter(Mandatory = $true)][string]$Version, [switch]$Sweep, [switch]$After, [string]$From = '')
+#  - Quick: build, installer, test-real-open and the gz check only - for a release whose packages already ran green on the same code
+#    (Binyamin, 2.12.2026: "can we skip the checks this time?" - a UI-only change). Still run -After when published.
+param([Parameter(Mandatory = $true)][string]$Version, [switch]$Sweep, [switch]$After, [string]$From = '', [switch]$Quick)
 $ErrorActionPreference = 'Continue'
 $repo = Split-Path -Parent $PSScriptRoot
 $out = Join-Path 'D:\Claude\_ss-release' $Version
@@ -56,17 +58,19 @@ if ($b -ne 0) { Write-Note 'STOP: build failed'; exit 1 }
 Invoke-Step 'installer' 'cmd.exe' @('/c', (Join-Path $repo 'build\make-installer.cmd')) 10 | Out-Null
 Write-Note ("dist: " + ((Get-ChildItem (Join-Path $repo 'dist') | ForEach-Object { $_.Name + ' ' + $_.Length }) -join ' | '))
 
-Invoke-Suite 'test-all' 'build\test-all.ps1' @() 120 | Out-Null
+if (-not $Quick) { Invoke-Suite 'test-all' 'build\test-all.ps1' @() 120 | Out-Null }
 Invoke-Suite 'real-open' 'build\test-real-open.ps1' @() 10 | Out-Null
 Stop-DistCopies
 if ($Sweep) {
     Invoke-Suite 'sweep-video' 'build\real-sweep.ps1' @('-List', 'D:\Claude\_ss-sweep\list.txt', '-Tools', '-Out', (Join-Path $out 'sweep-video')) 90 | Out-Null
     Invoke-Suite 'sweep-audio' 'build\real-sweep.ps1' @('-List', 'D:\Claude\_ss-sweep\list-audio.txt', '-Tools', '-Out', (Join-Path $out 'sweep-audio')) 60 | Out-Null
 }
-Invoke-Suite 'shots-he' 'build\readme-shots.ps1' @('-Out', (Join-Path $out 'readme')) 10 | Out-Null
-Invoke-Suite 'shots-en' 'build\readme-shots.ps1' @('-Lang', 'en', '-Out', (Join-Path $out 'readme')) 10 | Out-Null
-Stop-DistCopies
-Invoke-Suite 'slim-update' 'build\test-slim-update.ps1' @('-Rebuild') 60 | Out-Null
+if (-not $Quick) {
+    Invoke-Suite 'shots-he' 'build\readme-shots.ps1' @('-Out', (Join-Path $out 'readme')) 10 | Out-Null
+    Invoke-Suite 'shots-en' 'build\readme-shots.ps1' @('-Lang', 'en', '-Out', (Join-Path $out 'readme')) 10 | Out-Null
+    Stop-DistCopies
+    Invoke-Suite 'slim-update' 'build\test-slim-update.ps1' @('-Rebuild') 60 | Out-Null
+}
 
 # the three release files must come from one build: the gz is the app part at the start of Subtext.exe
 $gz = @(Get-ChildItem (Join-Path $repo 'dist') -Filter 'Subtext-app-update-*.gz')
