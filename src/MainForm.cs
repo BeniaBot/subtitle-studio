@@ -919,6 +919,7 @@ namespace SubtitleStudio
             b.Font = Theme.Small;
             b.Size = new Size(Theme.S(104), Theme.S(32));
             b.Radius = Theme.S(8);
+            b.PadX = Theme.S(8);
             b.Click += delegate { SetEdge(start); };
             Ui.Tip.SetToolTip(b, start
                 ? Lang.T("לוקח את הזמן שבו הנגן עומד עכשיו כזמן ההופעה (מקש Q)")
@@ -1726,7 +1727,8 @@ namespace SubtitleStudio
             // השדה ברוחב של שעה: ״00:02.9״ בגופן הנוכחי צריך יותר מ-62, ובעברית ספרה נחתכה
             int nw = S(24), gapMid = S(12);
             int fw = Math.Max(S(62), TextW("00:00.0", _startF.Box.Font) + S(22));
-            int hereWords = Math.Max(TextW(_startHere.Text, Theme.Small), TextW(_endHere.Text, Theme.Small)) + S(20);
+            // הרוחב כמו שהכפתור מצייר (NeedWidth: הטקסט ושוליים מכל צד) - ״+20״ קבוע חתך ״מהנגן״ ב-5 פיקסלים (test-buttons)
+            int hereWords = Math.Max(TextW(_startHere.Text, Theme.Small), TextW(_endHere.Text, Theme.Small)) + _startHere.PadX * 2 + S(6);
             int hereIcon = S(28);
             bool showNudge = true, words = true;
             Func<int> sideW = delegate { return (showNudge ? (nw + S(2)) * 2 : 0) + fw + S(2) + (words ? hereWords : hereIcon); };

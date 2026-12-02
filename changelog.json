@@ -2,6 +2,37 @@
   "_comment": "יומן שינויים קריא-למכונה. כל פריט מתויג major/feature/fix, וכך אפשר לנסח תקציר שמתקצר ככל שהקפיצה גדולה יותר. נקרא ע\"י Updater.Changelog דרך raw.githubusercontent.com. סדר יורד.",
   "versions": [
     {
+      "v": "0.8.49",
+      "date": "2026-12-02",
+      "items": [
+        {
+          "t": "major",
+          "s": "המרת פורמט מחדש: וידאו לשישה סוגים (MP4, MKV, WEBM, MOV, AVI, WMV) או רק הקול לשישה (MP3, M4A, WAV, FLAC, OGG, OPUS), עם בחירת איכות ובערך כמה ישקול - וגם כמה קבצים בבת אחת (״הוספת קבצים״ או גרירה לחלון). ״חילוץ הפסקול״ נכנס לתוכה",
+          "en": "Convert format, rebuilt: video to six types (MP4, MKV, WEBM, MOV, AVI, WMV) or audio only to six (MP3, M4A, WAV, FLAC, OGG, OPUS), with a quality choice and about how big it will be - and several files at once (\"Add files\", or drag them onto the window). \"Extract the soundtrack\" is now part of it"
+        },
+        {
+          "t": "major",
+          "s": "יצירת GIF מחדש: הגיף נוצר כשהחלון נפתח ומתנגן בו, וליד כל גודל - המשקל האמיתי. מקודד חדש: קבצים קטנים יותר (עד חצי בהקלטות מסך ובסרטונים כהים) וצבעים נאמנים למקור. ואפשר לבחור מהירות, הפוך או בומרנג, חיתוך מסגרת, וכתוביות בתוך הגיף",
+          "en": "Make a GIF, rebuilt: the GIF is made as the window opens and plays there, with the real size next to each choice. A new encoder: smaller files (up to half for screen recordings and dark videos) and colors true to the source. And you can pick speed, reverse or boomerang, crop the frame, and subtitles inside the GIF"
+        },
+        {
+          "t": "feature",
+          "s": "תפריט ״כלים״ מסודר: חיתוך, טשטוש, הקטנת הקובץ, המרת פורמט ו-GIF בתפריט עצמו, וכל השאר ב״כלים נוספים״. ״הקטנת הקובץ״ - חלון אחד עם שלוש דרכים (לפי איכות, לגודל מבוקש, לוואטסאפ) במקום שלושה כלים",
+          "en": "A tidier Tools menu: cut, blur, make the file smaller, convert format and GIF are in the menu itself, and the rest in \"More tools\". \"Make the file smaller\" is one window with three ways (by quality, to a size, for WhatsApp) instead of three tools"
+        },
+        {
+          "t": "feature",
+          "s": "עורך הכתוביות: ״התחלה״ ו״סוף״ מעל השדות, ״מהנגן״ במילה ולא רק כוונת, ״הקודמת״ ו״הבאה״ עם מילים, ותיבת טקסט גבוהה יותר - כתובית של שתי שורות נראית כולה",
+          "en": "The subtitle editor: \"Start\" and \"End\" above the fields, \"Now\" in words and not just a crosshair, \"Prev\" and \"Next\" with words, and a taller text box - a two-line subtitle shows whole"
+        },
+        {
+          "t": "fix",
+          "s": "״יצירת GIF״ אמרה שהמגבלה חצי דקה - היא דקה",
+          "en": "\"Make a GIF\" said the limit is half a minute - it is a minute"
+        }
+      ]
+    },
+    {
       "v": "0.8.48",
       "date": "2026-11-30",
       "items": [
