@@ -627,7 +627,9 @@ namespace SubtitleStudio
             Controls.Add(_map);
             // מתחת: הסבר קצר (עד 0.8.10 - שורה צפופה של חמש פעולות), ו״קפיצה לזמן״ שעבר לכאן מהשורה של הנגן
             int jy = _map.Bottom + s4, jh = Theme.S(26);
-            _jump = new Field(); _jump.Ltr = true; _jump.Placeholder = "1:30:00"; _jump.Font = Theme.Small;
+            _jump = new Field(); _jump.Ltr = true; _jump.Font = Theme.Small;
+            // דוגמה באורך של הקובץ (4.12.2026): ״1:30:00״ (שעה וחצי) בקובץ של דקה וחצי
+            _jump.Placeholder = _mi != null && _mi.DurationMs >= 3600000 ? "1:30:00" : _mi != null && _mi.DurationMs >= 60000 ? "1:30" : "0:15";
             _jump.SetBounds(Pad, jy, Theme.S(100), jh);
             Lbl jl = new Lbl(); jl.Text = Lang.T("קפיצה לזמן:"); jl.Font = Theme.Small; jl.Color = Theme.TextDim; jl.Align = StringAlignment.Far;
             // התווית לפני השדה בכיוון הקריאה: בעברית מימין לו (‏MirrorLayout הופך לאנגלית)
@@ -1362,9 +1364,19 @@ namespace SubtitleStudio
                 string how = CutPlan.Copies(_mi, _fast.Checked) ? Lang.T("בלי פגיעה באיכות")
                     : _audio && CutPlan.AudioWay(_mi) == CutPlan.AudioCut.Lossless ? Lang.T("מדויק, בלי אובדן איכות")
                     : Lang.T("מדויק, לוקח יותר זמן");
+                // **בחיתוך מהיר כל חלק מתחיל בפריים המפתח שלפניו** (4.12.2026): סימון של 4.02 שניות יצא קובץ של 6.6, והשורה הבולטת
+                // הבטיחה 00:04.024 - רק האזהרה הקטנה מתחת אמרה ״עד 2.4 שניות לפני״. מה שכבר נמדד (`_kf`) נכנס לאורך
+                long total = CutPlan.Total(kept), extra = 0;
+                if (!split && KfApplies)
+                    foreach (long[] r in kept)
+                    {
+                        long k;
+                        if (r[0] > 0 && _kf.TryGetValue(r[0], out k) && k >= 0) extra += r[0] - k;
+                    }
                 _summary.Text = _secs.Count == 0 ? Lang.T("קודם מסמנים קטע.")
                     : split ? Lang.F("{0} קבצים  ·  {1}", Theme.Ltr(CutPlan.SplitItems(_secs).Count.ToString(CultureInfo.InvariantCulture)), how)
-                    : Lang.F("אורך התוצאה: {0}  ·  {1}", Theme.Ltr(Precise(CutPlan.Total(kept))), how);
+                    : extra > 400 ? Lang.F("אורך התוצאה: כ-{0} (בסימון {1})  ·  {2}", Theme.Ltr(Precise(total + extra)), Theme.Ltr(Precise(total)), how)
+                    : Lang.F("אורך התוצאה: {0}  ·  {1}", Theme.Ltr(Precise(total)), how);
                 _summary.Color = Theme.Text;
                 _summary.Invalidate();
             }

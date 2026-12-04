@@ -159,7 +159,7 @@ namespace SubtitleStudio
         private string RangeTitle()
         {
             return _from > 0 || _dur < _full
-                ? Lang.F("מהקטע המסומן: {0} – {1}  ·  {2}", Tc.Short(_from), Tc.Short(_from + _dur), Seconds(_dur))
+                ? Lang.F("הקטע: {0} – {1}  ·  {2}", Tc.Short(_from), Tc.Short(_from + _dur), Seconds(_dur))
                 : Lang.F("כל הווידאו  ·  {0}", Seconds(_dur));
         }
 
@@ -173,7 +173,7 @@ namespace SubtitleStudio
             if (live)
             {
                 Subtitle = _from == a && _dur == b - a ? RangeTitle()
-                    : Lang.F("מהקטע המסומן: {0} – {1}  ·  {2}", Tc.Short(a), Tc.Short(b), Seconds(b - a));
+                    : Lang.F("הקטע: {0} – {1}  ·  {2}", Tc.Short(a), Tc.Short(b), Seconds(b - a));
                 Invalidate(new Rectangle(0, 0, ClientSize.Width, HeadH));
             }
         }
@@ -194,7 +194,7 @@ namespace SubtitleStudio
 
         private void ShowRangeTitleOnly(long a, long b)
         {
-            Subtitle = Lang.F("מהקטע המסומן: {0} – {1}  ·  {2}", Tc.Short(a), Tc.Short(b), Seconds(b - a));
+            Subtitle = Lang.F("הקטע: {0} – {1}  ·  {2}", Tc.Short(a), Tc.Short(b), Seconds(b - a));
             Invalidate(new Rectangle(0, 0, ClientSize.Width, HeadH));
         }
 

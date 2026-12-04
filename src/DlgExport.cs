@@ -605,9 +605,15 @@ namespace SubtitleStudio
                 _note.Color = Theme.Warn;
             }
             else if (_burn)
+            {
                 _note.Text = _quality.SelectedIndex == 0
                     ? Lang.T("הווידאו נשמר מחדש באיכות מקסימלית - זה לוקח זמן, והתוצאה עובדת בכל מקום, כולל וואטסאפ ויוטיוב.")
                     : Lang.T("הווידאו נשמר מחדש - זה לוקח זמן (בערך כאורך הווידאו), אבל התוצאה עובדת בכל מקום.");
+                // **מה עוד ייצרב** (4.12.2026): ב״ערוץ נפרד״ יש אזהרה שהטשטוש לא נכנס, ובצריבה החלון לא הזכיר אותו בכלל
+                int zones = _style == null ? 0 : _style.Zones.Count + (_style.BlurOn ? 1 : 0);
+                if (zones > 0 && _doc != null && _doc.Cues.Count > 0)
+                    _note.Text = (zones == 1 ? Lang.T("גם אזור הטשטוש ייצרב בווידאו.") : Lang.F("גם {0} אזורי הטשטוש ייצרבו בווידאו.", zones)) + " " + _note.Text;
+            }
             else
                 _note.Text = Lang.T("מהיר מאוד (שניות): הקובץ נשאר באותה איכות והכתוביות נוספות כערוץ. שימו לב שלא כל נגן מציג ערוץ כתוביות.");
             _note.Invalidate();
