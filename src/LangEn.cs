@@ -2188,6 +2188,19 @@ namespace SubtitleStudio
             "תחילת הקטע", "Start of the section",
             "סוף הקטע", "End of the section",
             "הקטע ארוך מדקה - GIF כזה יוצא ענק. קצרו אותו בפס שמתחת לתמונה, עד דקה (ולשיתוף - עד 15 שניות).", "The section is longer than a minute - such a GIF comes out huge. Shorten it on the bar under the picture, to a minute (for sharing - up to 15 seconds).",
+            "אורך התוצאה: כ-{0} (בסימון {1})  ·  {2}", "Result length: about {0} (marked {1})  ·  {2}",
+            "גם אזור הטשטוש ייצרב בווידאו.", "The blur area will also be burned into the video.",
+            "גם {0} אזורי הטשטוש ייצרבו בווידאו.", "The {0} blur areas will also be burned into the video.",
+            "הקטע: {0} – {1}  ·  {2}", "Segment: {0} – {1}  ·  {2}",
+            "על הציר מסומן הקטע {0}. לחפש פנים רק בו, או בכל הווידאו?", "The segment {0} is marked on the timeline. Search for faces only in it, or in the whole video?",
+            "רק בקטע", "Only the segment",
+            "בכל הווידאו", "Whole video",
+            "מחפש פנים בקטע המסומן... {0}%", "Searching for faces in the marked segment... {0}%",
+            "החיפוש היה רק בקטע {0}.", "The search covered only the segment {0}.",
+            "כדאי לבדוק את המעקב", "Worth checking the tracking",
+            "המעקב איבד את מה שבאזור ב-{0}% מהזמן. ברגעים האלה האזור נשאר במקום האחרון שבו ראה אותו, ומה שצריך להסתיר עלול להיות גלוי.", "Tracking lost what is in the area {0}% of the time. At those moments the area stays where it last saw it, and what should be hidden may show.",
+            "כדאי לעבור על הווידאו. איפה שהאזור סטה - גוררים אותו למקום הנכון ולוחצים שוב ״מעקב״, והוא ממשיך משם.", "Go through the video. Wherever the area drifted, drag it to the right place and press “Track” again - it continues from there.",
+            "הציר מוגדל: גלגלת העכבר מזיזה אותו קדימה ואחורה, או גוררים את הפס שמתחתיו. Ctrl עם הגלגלת - הגדלה והקטנה.", "The timeline is zoomed in: the mouse wheel moves it back and forth, or drag the bar below it. Ctrl with the wheel zooms in and out.",
         };
 
         public static void Fill(Dictionary<string, string> d)
