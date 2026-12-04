@@ -2,6 +2,62 @@
   "_comment": "יומן שינויים קריא-למכונה. כל פריט מתויג major/feature/fix, וכך אפשר לנסח תקציר שמתקצר ככל שהקפיצה גדולה יותר. נקרא ע\"י Updater.Changelog דרך raw.githubusercontent.com. סדר יורד.",
   "versions": [
     {
+      "v": "0.8.51",
+      "date": "2026-12-04",
+      "items": [
+        {
+          "t": "major",
+          "s": "עותק אחד של התוכנה: פתיחה נוספת, או לחיצה כפולה על קובץ, מביאה את החלון שכבר פתוח ופותחת בו את הקובץ - בלי חלונות כפולים שנערמים זה על זה",
+          "en": "One copy of the app: opening it again, or double-clicking a file, brings up the window that is already open and opens the file there - no duplicate windows piling up"
+        },
+        {
+          "t": "feature",
+          "s": "רשימת הכתוביות: לחיצה אחת על שורה מעבירה את הנגן לכתובית, וציר הזמן מראה אותה",
+          "en": "Subtitle list: one click on a row moves the player to that subtitle, and the timeline shows it"
+        },
+        {
+          "t": "feature",
+          "s": "טשטוש וצנזורה: ״למצוא פנים״ שואל אם לחפש רק בקטע המסומן או בכל הווידאו, אזור חדש מקבל את זמני הקטע המסומן, ואזהרה על מעקב שאיבד את האזור נשארת על המסך",
+          "en": "Blur and censor: \"Find faces\" asks whether to search only the marked section or the whole video, a new area gets the marked section's times, and a warning about tracking that lost the area stays on screen"
+        },
+        {
+          "t": "feature",
+          "s": "״שמירה״ מראה ״נשמר״, ופס הגלילה של ציר הזמן בולט יותר כשמגדילים אותו",
+          "en": "\"Save\" shows \"Saved\", and the timeline scrollbar stands out when you zoom in"
+        },
+        {
+          "t": "feature",
+          "s": "התוכנה נפתחת מוגדלת אם נסגרה מוגדלת, ו״פרויקט חדש״ מציע לשמור קודם",
+          "en": "The app opens maximized if it was closed maximized, and \"New project\" offers to save first"
+        },
+        {
+          "t": "fix",
+          "s": "חלון יצירת הווידאו: שתי הדרכים נראו בחורות בבת אחת",
+          "en": "The make-a-video window: both ways looked selected at once"
+        },
+        {
+          "t": "fix",
+          "s": "רשימה נפתחת לא התעדכנה כשהאפשרויות בה התחלפו, ו-Esc לא סגר תפריט פתוח",
+          "en": "A drop-down list did not update when its options changed, and Esc did not close an open menu"
+        },
+        {
+          "t": "fix",
+          "s": "שם קובץ בעברית בשדה הנתיב: הסיומת הופיעה בתחילת השם",
+          "en": "A Hebrew file name in the path field: the extension showed at the start of the name"
+        },
+        {
+          "t": "fix",
+          "s": "חיתוך מהיר: האורך שמוצג הוא האורך האמיתי של מה שייצא",
+          "en": "Fast cut: the length shown is the real length of what comes out"
+        },
+        {
+          "t": "fix",
+          "s": "הקטע המסומן על ציר הזמן לא נראה מעל פס הקול, וכתובית חדשה וריקה הראתה לפעמים ״בחרו כתובית, או צרו חדשה״",
+          "en": "The marked section on the timeline did not show over the waveform, and a new empty subtitle sometimes showed \"Pick a subtitle, or create one\""
+        }
+      ]
+    },
+    {
       "v": "0.8.50",
       "date": "2026-12-02",
       "items": [
