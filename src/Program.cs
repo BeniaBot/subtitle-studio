@@ -53,6 +53,7 @@ namespace SubtitleStudio
 
             MainForm f = new MainForm();
             f.ApplyLoadedStyle(style);
+            if (Settings.Maximized) f.WindowState = FormWindowState.Maximized;   // רק בהרצה אמיתית - הבדיקות בונות את החלון בעצמן
             if (args != null && args.Length > 0 && File.Exists(args[0])) f.OpenOnStart(args[0]);
             Application.Run(f);
         }
@@ -95,6 +96,8 @@ namespace SubtitleStudio
         /// <summary>עוצמת ההשמעה ומהירותה - העדפות של המשתמש, לא של הקובץ.</summary>
         public static int Volume = 80;
         public static double Speed = 1.0;
+        /// <summary>החלון נסגר מוגדל - ייפתח מוגדל (בדיקת חוויה, 2.12.2026, ממצא 1: נסגר מוגדל ועלה בחלון רגיל).</summary>
+        public static bool Maximized;
         private static SubStyle _last = new SubStyle();
 
         /// <summary>שמירה בלי להעביר סגנון (משמש למתגים בהגדרות).</summary>
@@ -163,6 +166,7 @@ namespace SubtitleStudio
                 sb.AppendLine("lastcheck=" + LastCheck);
                 sb.AppendLine("volume=" + Volume.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("speed=" + Speed.ToString(CultureInfo.InvariantCulture));
+                sb.AppendLine("maximized=" + (Maximized ? "1" : "0"));
                 // מפתח שהתהליך הזה לא הכיר ולא נגע בו - נשאר כמו שהוא בקובץ
                 sb.AppendLine("aikey=" + (string.IsNullOrEmpty(Ai.Key) && !AiKeyTouched ? OnDisk("aikey") : Ai.Protect(Ai.Key)));
                 sb.AppendLine("aimodel=" + Ai.Preferred);
@@ -262,6 +266,7 @@ namespace SubtitleStudio
                         case "lastcheck": LastCheck = v; break;
                         case "volume": Volume = Math.Max(0, Math.Min(100, (int)D(v, 80))); break;
                         case "speed": Speed = Math.Max(0.25, Math.Min(4.0, D(v, 1.0))); break;
+                        case "maximized": Maximized = v == "1"; break;
                         case "aikey": Ai.Key = Ai.Unprotect(v); break;
                         // עד 0.8.4 נשמר כאן גם דגם גיבוי שנבחר בגלל מכסה. דגם מהחצי השני של הרשימה
                         // (הגיבויים) חוזר לברירת המחדל - מכסה מתחדשת כל יום

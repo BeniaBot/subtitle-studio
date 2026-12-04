@@ -646,8 +646,10 @@ namespace SubtitleStudio
 
             int waveTop = RulerH;
             int waveBottom = TrackTop;
-            DrawRangeShade(g, waveTop, Height - ScrollH);
+            // **ההצללה של הקטע מעל הגלים** (4.12.2026): עד כאן היא צוירה לפני פס הקול, והגלים - בבהירות מלאה - כיסו אותה; בערכה
+            // הכהה הקטע המסומן לא נראה בכלל, רק שני הקווים. רק באזור הגלים: מעל בלוקי הכתוביות היא הייתה מעמעמת את הטקסט
             DrawWave(g, waveTop, waveBottom);
+            DrawRangeShade(g, waveTop, waveBottom);
             DrawTrackBg(g);
             DrawZones(g, waveBottom);
             if (DurationMs > 1) DrawRuler(g);
@@ -1049,11 +1051,12 @@ namespace SubtitleStudio
             float w = (float)(VisibleMs / (double)DurationMs * Width);
             if (w > Width) w = Width;
             if (w < 24) w = 24;
-            // דק במנוחה, מתעבה ומתבהר מתחת לעכבר
+            // **נראה גם במנוחה** (4.12.2026), ומתעבה ומתבהר מתחת לעכבר. עד כאן 4 פיקסלים אפורים כהים על רקע כהה - בנימין: ״פס הגלילה
+            // כמעט לא נראה... במשך שניות ארוכות לא הצלחתי להבין איך אני עובר קדימה ואחורה, אחרי שהגדלתי״
             float hot = SbHot.Eased;
-            float full = ScrollH - 6, h = Theme.S(4) + (full - Theme.S(4)) * hot;
+            float full = ScrollH - 4, rest = Math.Min(full, Theme.S(7)), h = rest + (full - rest) * hot;
             Theme.FillRound(g, new RectangleF(x1, y + (ScrollH - h) / 2f, w, h), h / 2f,
-                Theme.Mix(Theme.Mix(Theme.Border, Theme.Text, 0.25f), Theme.Text, 0.30f * hot));
+                Theme.Mix(Theme.Mix(Theme.Border, Theme.Text, 0.50f), Theme.Text, 0.30f * hot));
         }
     }
 }

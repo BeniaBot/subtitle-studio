@@ -134,7 +134,8 @@ namespace SubtitleStudio
             ClientSizeChanged += delegate { DoLayout(); };
             FormClosing += delegate (object s, FormClosingEventArgs e)
             {
-                Settings.SaveAll();   // עוצמה ומהירות, גם אם לא נגעו בעיצוב
+                if (WindowState != FormWindowState.Minimized) Settings.Maximized = WindowState == FormWindowState.Maximized;
+                Settings.SaveAll();   // עוצמה, מהירות ומצב החלון, גם אם לא נגעו בעיצוב
                 // שורה אחת ביומן: אם ההגדרות שוב ״לא נשמרו״, נדע אם הסגירה בכלל הגיעה לכאן
                 Ai.Log(Settings.LastError.Length == 0 ? "סגירה: ההגדרות נשמרו" : "סגירה: ההגדרות לא נשמרו - " + Settings.LastError);
                 // בבדיקות אין מי שיענה על ״לשמור?״, והחלון היה נתקע לנצח
@@ -253,6 +254,32 @@ namespace SubtitleStudio
             Controls.Add(_hero);
         }
 
+        private Btn _saveBtn;
+        private bool _tlZoomed;
+        private System.Windows.Forms.Timer _savedTimer;
+
+        /// <summary>**סימן שנשמר** (4.12.2026): הכפתור ״שמירה״ הופך לרגע ל״נשמר״ עם ✓, ושורת המצב בירוק. בנימין: ״לחיצה על שמירה נראה
+        /// שלא עשתה כלום״ - היא שמרה (הקובץ נכתב עשירית שנייה אחרי הלחיצה), אבל כשהפרויקט כבר היה שמור שורת המצב הראתה בדיוק את אותו
+        /// משפט, ושום דבר במסך לא זז.</summary>
+        private void FlashSaved()
+        {
+            if (_saveBtn != null) { _saveBtn.Text = Lang.T("נשמר"); _saveBtn.Icon = Ico.Check; _saveBtn.Tint = Theme.Good; _saveBtn.Invalidate(); }
+            if (_hintLbl != null) { _hintLbl.Color = Theme.Good; _hintLbl.Invalidate(); }
+            if (_savedTimer == null)
+            {
+                _savedTimer = new System.Windows.Forms.Timer();
+                _savedTimer.Interval = 1600;
+                _savedTimer.Tick += delegate
+                {
+                    _savedTimer.Stop();
+                    if (_saveBtn != null) { _saveBtn.Text = Lang.T("שמירה"); _saveBtn.Icon = Ico.Save; _saveBtn.Tint = Color.Empty; _saveBtn.Invalidate(); }
+                    if (_hintLbl != null) { _hintLbl.Color = Theme.TextDim; _hintLbl.Invalidate(); }
+                };
+            }
+            _savedTimer.Stop();
+            _savedTimer.Start();
+        }
+
         private Btn AddToolbar(string text, Ico icon, string tip, EventHandler click, BtnKind kind, bool needsMedia, int width)
         {
             Btn b = new Btn();
@@ -280,7 +307,7 @@ namespace SubtitleStudio
                 Lang.T("אפשר גם פשוט לגרור קובץ לחלון"),
                 delegate { OpenAnyDialog(); }, BtnKind.Primary, false, 118);
 
-            AddToolbar(Lang.T("שמירה"), Ico.Save, Lang.T("שמירת קובץ הכתוביות למחשב (Ctrl+S)"),
+            _saveBtn = AddToolbar(Lang.T("שמירה"), Ico.Save, Lang.T("שמירת קובץ הכתוביות למחשב (Ctrl+S)"),
                 delegate { SaveSubtitles(false); }, BtnKind.Subtle, false, 116);
 
             Btn subsMenu = AddToolbar(Lang.T("כתוביות"), Ico.TextIcon,
@@ -521,7 +548,19 @@ namespace SubtitleStudio
 
             _list = new CueList();
             _list.Doc = _doc;
-            _list.SelectionChanged += delegate { LoadEditor(); _tl.Invalidate(); };
+            _list.SelectionChanged += delegate
+            {
+                LoadEditor();
+                // בחירה של שורה אחת כשהנגן עצור: הנגן קופץ אליה והציר מראה אותה, כמו בעורכי כתוביות אחרים (בדיקת חוויה 2.12.2026,
+                // ממצאים 8, 10, 14). עד כאן רק לחיצה כפולה הזיזה את הנגן: הציר נשאר במקום אחר, ובתצוגה הופיעה הכתובית מעל תמונה
+                // מזמן אחר. בזמן ניגון - לא: הציר עוקב אחרי הנגן. בקליק ימני - לא: הוא פותח תפריט על השורה.
+                if (_editing != null && !_engine.IsPlaying && _doc.SelectedCues().Count == 1)
+                {
+                    if (_mi != null && Control.MouseButtons != MouseButtons.Right) Seek(_editing.Start);
+                    _tl.EnsureVisible(_editing.Start, false);
+                }
+                _tl.Invalidate();
+            };
             _list.CueActivated += delegate (object s, Cue c) { Seek(c.Start); _text.Focus(); _text.SelectAll(); };
             _list.InsertRequested += delegate (object s, int before) { InsertCueBefore(before); };
             _list.CueMoved += delegate (object s, Cue c)
@@ -1466,6 +1505,12 @@ namespace SubtitleStudio
                 _text.SelectAll();
             };
             _tl.RangeChanged += delegate { UpdateHint(); UpdateRangeChip(); };
+            // ציר מוגדל - הרמז אומר איך זזים בו (4.12.2026; רק כשהמצב משתנה, לא בכל גלילה)
+            _tl.ViewChanged += delegate
+            {
+                bool z = _tl.DurationMs > 0 && _tl.VisibleMs < _tl.DurationMs;
+                if (z != _tlZoomed) { _tlZoomed = z; UpdateHint(); }
+            };
             _videoCard.Controls.Add(_tl);
 
             // סימון קטע וזום עברו למקלדת ולתפריט (I / O / Ctrl+גלגלת)
@@ -2110,6 +2155,8 @@ namespace SubtitleStudio
                 hint = Lang.T("עצרו את הנגן איפה שהדיבור מתחיל, ולחצו על הכפתור הכחול ״כתובית חדשה כאן״.");
             else if (_tl.InPoint >= 0 || _tl.OutPoint >= 0)
                 hint = Lang.F("קטע מסומן: {0} עד {1}   ·   ״כלים ← חיתוך קטעים״ כדי לחתוך אותו.", Tc.Short(_tl.InPoint < 0 ? 0 : _tl.InPoint), Tc.Short(_tl.OutPoint < 0 ? _engine.DurationMs : _tl.OutPoint));
+            else if (_tlZoomed)
+                hint = Lang.T("הציר מוגדל: גלגלת העכבר מזיזה אותו קדימה ואחורה, או גוררים את הפס שמתחתיו. Ctrl עם הגלגלת - הגדלה והקטנה.");
             else
                 hint = Lang.T("טיפ: גררו בלוק על הציר כדי להזיז אותו, משכו את הקצה כדי להאריך, ולחצו עליו פעמיים כדי לערוך.");
             _hintLbl.Text = hint;
@@ -3444,6 +3491,7 @@ namespace SubtitleStudio
                 ClearAutoSave();
                 _hintLbl.Text = Lang.F("הכתוביות נשמרו:  {0}\u200F{1}", Theme.FileName(Path.GetFileName(path)), keptNote + (blanks == 1 ? Lang.T("   (הושמטה כתובית אחת בלי טקסט)") : blanks > 0 ? Lang.F("   (הושמטו {0} כתוביות בלי טקסט)", blanks) : ""));
                 _hintLbl.Invalidate();
+                FlashSaved();
                 return true;
             }
             catch (Exception ex)
@@ -4402,6 +4450,7 @@ namespace SubtitleStudio
             // ‏RLM אחרי שם הקובץ: בלעדיו ״·״ והמספרים שאחריו נצמדים לסיומת הלטינית
             _hintLbl.Text = Lang.F("הפרויקט נשמר:  {0}\u200F   ·   בפעם הבאה הוא יחכה במסך הפתיחה", Theme.FileName(Path.GetFileName(path)));
             _hintLbl.Invalidate();
+            FlashSaved();
             return true;
         }
 
