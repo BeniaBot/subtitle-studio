@@ -146,26 +146,7 @@ namespace SubtitleStudio
                 Ai.Log(Settings.LastError.Length == 0 ? "סגירה: ההגדרות נשמרו" : "סגירה: ההגדרות לא נשמרו - " + Settings.LastError);
                 // בבדיקות אין מי שיענה על ״לשמור?״, והחלון היה נתקע לנצח
                 if (Environment.GetEnvironmentVariable("SUBSTUDIO_TEST") == "1") return;
-                string kind = ExitSaveKind();
-                if (kind != "none")
-                {
-                    string body = kind == "project" ? Lang.T("לשמור את השינויים בפרויקט לפני היציאה?")
-                        : kind == "project-zones"
-                            ? Lang.T("יש אזורי טשטוש שלא נשמרו. קובץ כתוביות לא שומר אותם - העבודה תישמר כפרויקט.")
-                        : kind == "project-new"
-                            ? (UntimedCount() == 1 ? Lang.T("יש שורה אחת שעוד לא תוזמנה. כדי שאפשר יהיה להמשיך לתזמן אותה אחר כך, העבודה תישמר כפרויקט.")
-                                : Lang.F("יש {0} שורות שעוד לא תוזמנו. כדי שאפשר יהיה להמשיך לתזמן אותן אחר כך, העבודה תישמר כפרויקט.", UntimedCount()))
-                            : Lang.T("לשמור את קובץ הכתוביות לפני היציאה?");
-                    int r = Ui.Msg(this, Lang.T("יש שינויים שלא נשמרו"), body, Ico.Question,
-                        kind.StartsWith("project-") ? Lang.T("לשמור כפרויקט") : Lang.T("לשמור"), Lang.T("לצאת בלי לשמור"), Lang.T("ביטול"));
-                    if (r == 2 || r < 0) { e.Cancel = true; return; }
-                    if (r == 0)
-                    {
-                        // ״project-zones״ דרך `SaveSubtitles` - פרויקט, וגם קובץ הכתוביות שפתוח
-                        bool ok = kind == "project-new" ? SaveProject(true) : SaveSubtitles(false);
-                        if (!ok) { e.Cancel = true; return; }
-                    }
-                }
+                if (!SaveBeforeLeaving(true)) { e.Cancel = true; return; }
                 ClearAutoSave();
                 _engine.Dispose();
                 if (_wave != null) _wave.Abort();
@@ -1044,13 +1025,40 @@ namespace SubtitleStudio
         // לסגור את התוכנה. אלה שלוש הפעולות שכל עורך בעולם מציע, ולכן
         // מחפשים אותן גם כאן.
 
-        /// <summary>מתחיל מחדש: כתוביות ריקות ובלי סרט, חזרה למסך הפתיחה.</summary>
+        /// <summary>מתחיל מחדש: כתוביות ריקות ובלי סרט, חזרה למסך הפתיחה. **שואל כמו בסגירה** - לשמור / בלי לשמור / ביטול
+        /// (עד כאן ״להמשיך?״ בלי הצעה לשמור; WORKPLAN, פתוח מ-0.8.5).</summary>
         internal void NewProject()
         {
-            if (!ConfirmDiscard(Lang.T("לפתוח פרויקט חדש?"),
-                    Lang.T("הכתוביות שלא נשמרו יאבדו. הקובץ ייסגר והתוכנה תחזור למסך הפתיחה."))) return;
+            if (!SaveBeforeLeaving(false)) return;
             CloseEverything();
             ClearAutoSave();
+        }
+
+        /// <summary>יש עבודה שלא נשמרה (`ExitSaveKind`) - שואל: לשמור / בלי לשמור / ביטול. false = ביטול, או שהשמירה לא נעשתה.
+        /// ‏exiting - סגירת התוכנה; אחרת ״פרויקט חדש״.</summary>
+        private bool SaveBeforeLeaving(bool exiting)
+        {
+            string kind = ExitSaveKind();
+            if (kind == "none") return true;
+            string body = kind == "project"
+                    ? (exiting ? Lang.T("לשמור את השינויים בפרויקט לפני היציאה?") : Lang.T("לשמור את השינויים בפרויקט לפני שמתחילים מחדש?"))
+                : kind == "project-zones"
+                    ? Lang.T("יש אזורי טשטוש שלא נשמרו. קובץ כתוביות לא שומר אותם - העבודה תישמר כפרויקט.")
+                : kind == "project-new"
+                    ? (UntimedCount() == 1 ? Lang.T("יש שורה אחת שעוד לא תוזמנה. כדי שאפשר יהיה להמשיך לתזמן אותה אחר כך, העבודה תישמר כפרויקט.")
+                        : Lang.F("יש {0} שורות שעוד לא תוזמנו. כדי שאפשר יהיה להמשיך לתזמן אותן אחר כך, העבודה תישמר כפרויקט.", UntimedCount()))
+                    : (exiting ? Lang.T("לשמור את קובץ הכתוביות לפני היציאה?") : Lang.T("לשמור את קובץ הכתוביות לפני שמתחילים מחדש?"));
+            int r = Ui.Msg(this, Lang.T("יש שינויים שלא נשמרו"), body, Ico.Question,
+                kind.StartsWith("project-") ? Lang.T("לשמור כפרויקט") : Lang.T("לשמור"),
+                exiting ? Lang.T("לצאת בלי לשמור") : Lang.T("בלי לשמור"), Lang.T("ביטול"));
+            if (r == 2 || r < 0) return false;
+            if (r == 0)
+            {
+                // ״project-zones״ דרך `SaveSubtitles` - פרויקט, וגם קובץ הכתוביות שפתוח
+                bool ok = kind == "project-new" ? SaveProject(true) : SaveSubtitles(false);
+                if (!ok) return false;
+            }
+            return true;
         }
 
         /// <summary>מוחק את כל הכתוביות. הסרט נשאר פתוח - זה בדיוק ההבדל

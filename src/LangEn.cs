@@ -2203,6 +2203,9 @@ namespace SubtitleStudio
             "הציר מוגדל: גלגלת העכבר מזיזה אותו קדימה ואחורה, או גוררים את הפס שמתחתיו. Ctrl עם הגלגלת - הגדלה והקטנה.", "The timeline is zoomed in: the mouse wheel moves it back and forth, or drag the bar below it. Ctrl with the wheel zooms in and out.",
             "לפתוח קובץ אחר?", "Open another file?",
             "אזורי הטשטוש שלא נשמרו יימחקו: הם שייכים לקובץ שפתוח עכשיו.", "The unsaved blur areas will be deleted: they belong to the file that is open now.",
+            "לשמור את השינויים בפרויקט לפני שמתחילים מחדש?", "Save the changes to the project before starting over?",
+            "לשמור את קובץ הכתוביות לפני שמתחילים מחדש?", "Save the subtitle file before starting over?",
+            "בלי לשמור", "Don't save",
         };
 
         public static void Fill(Dictionary<string, string> d)

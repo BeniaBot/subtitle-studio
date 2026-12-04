@@ -1020,6 +1020,14 @@ namespace SubtitleStudio
             Height = Theme.S(20);
         }
 
+        /// <summary>**טקסט חדש = ציור מחדש.** ‏Control (בשונה מ-Label) לא עושה את זה לבד: תווית שכבר הייתה גלויה המשיכה להראות את הטקסט
+        /// הישן עד שמשהו אחר צייר אותה. בבדיקת החוויה (2.12.2026, ממצא 7) כתובית חדשה וריקה הראתה ״בחרו כתובית, או צרו חדשה״.</summary>
+        protected override void OnTextChanged(EventArgs e)
+        {
+            base.OnTextChanged(e);
+            Invalidate();
+        }
+
 
         protected override void OnPaint(PaintEventArgs e)
         {
