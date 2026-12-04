@@ -447,6 +447,7 @@ namespace SubtitleStudio
             try
             {
                 ProcessStartInfo run = new ProcessStartInfo(exe);
+                run.Arguments = SingleInstance.AfterMe;        // מחכה שהעותק הזה ייצא - אחרת היה מוסר את עצמו אליו ונעלם
                 run.UseShellExecute = true;
                 run.WorkingDirectory = dir;
                 Process.Start(run);

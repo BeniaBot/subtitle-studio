@@ -2278,3 +2278,5 @@ OGG - קטן מאוד, לא כל נגן פותח	OGG - very small, not every pla
 המעקב איבד את מה שבאזור ב-{0}% מהזמן. ברגעים האלה האזור נשאר במקום האחרון שבו ראה אותו, ומה שצריך להסתיר עלול להיות גלוי.	Tracking lost what is in the area {0}% of the time. At those moments the area stays where it last saw it, and what should be hidden may show.
 כדאי לעבור על הווידאו. איפה שהאזור סטה - גוררים אותו למקום הנכון ולוחצים שוב ״מעקב״, והוא ממשיך משם.	Go through the video. Wherever the area drifted, drag it to the right place and press “Track” again - it continues from there.
 הציר מוגדל: גלגלת העכבר מזיזה אותו קדימה ואחורה, או גוררים את הפס שמתחתיו. Ctrl עם הגלגלת - הגדלה והקטנה.	The timeline is zoomed in: the mouse wheel moves it back and forth, or drag the bar below it. Ctrl with the wheel zooms in and out.
+לפתוח קובץ אחר?	Open another file?
+אזורי הטשטוש שלא נשמרו יימחקו: הם שייכים לקובץ שפתוח עכשיו.	The unsaved blur areas will be deleted: they belong to the file that is open now.

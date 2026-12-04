@@ -123,6 +123,12 @@ namespace SubtitleStudio
                     Ui.Error(this, Lang.T("לא נמצא FFmpeg"),
                         Lang.T("הקובץ ffmpeg.exe צריך לשבת בתיקייה tools שליד התוכנה.\nבלעדיו אי אפשר לפתוח קובצי וידאו וקול."));
                 if (_pendingOpen != null) { string x = _pendingOpen; _pendingOpen = null; OpenAny(x); }
+                // מכאן כל פתיחה נוספת של התוכנה מגיעה לחלון הזה (`SingleInstance`) - אחרי הקובץ שאיתו היא נפתחה
+                SingleInstance.Listen(delegate (string p)
+                {
+                    try { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(delegate { FromOtherLaunch(p); })); }
+                    catch { }
+                });
                 // השחזור **לפני** ניקוי הזמניים: הגיבוי של 0.7.0 ומטה ישב ב-%TEMP%,
                 // והניקוי מחק כל קובץ בן יותר משש שעות - כלומר קריסה בלילה
                 // נמחקה בבוקר, לפני שמישהו הספיק להציע לשחזר אותה.
@@ -167,7 +173,7 @@ namespace SubtitleStudio
             FormClosed += delegate
             {
                 if (!_restartOnClose) return;
-                try { System.Diagnostics.Process.Start(Application.ExecutablePath); }
+                try { System.Diagnostics.Process.Start(Application.ExecutablePath, SingleInstance.AfterMe); }    // מחכה שהעותק הזה ייצא
                 catch (Exception ex) { Ai.Log("הפעלה מחדש נכשלה: " + ex.Message); }
             };
             DragEnter += delegate (object s, DragEventArgs e)
@@ -191,6 +197,46 @@ namespace SubtitleStudio
         }
 
         public void OpenOnStart(string path) { _pendingOpen = path; }
+
+        /// <summary>קובץ מפתיחה נוספת של התוכנה שמחכה שחלון פתוח (הגדרות, ייצוא, ״שמירה בשם״) ייסגר.</summary>
+        private string _launchWaiting;
+
+        /// <summary>**פתיחה נוספת של התוכנה הגיעה לכאן** במקום חלון חדש (`SingleInstance`): עולים לחזית, ופותחים את הקובץ אם יש.
+        /// כשחלון אחר פתוח מעל - הקובץ מחכה לסגירתו (`OnTick`): לפתוח מתחתיו היה מחליף את מה שהחלון עובד עליו.</summary>
+        internal void FromOtherLaunch(string path)
+        {
+            if (IsDisposed) return;
+            Ai.Log("פתיחה נוספת הועברה לחלון הפתוח" + (string.IsNullOrEmpty(path) ? "" : ": " + Path.GetFileName(path)));
+            try
+            {
+                if (WindowState == FormWindowState.Minimized) WindowState = Settings.Maximized ? FormWindowState.Maximized : FormWindowState.Normal;
+                Form top = this;
+                foreach (Form f in Application.OpenForms) if (f != this && f.Visible && f.Modal) top = f;
+                top.Activate();
+            }
+            catch { }
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+            if (BusyWithWindow()) { _launchWaiting = path; return; }
+            OpenFromOtherLaunch(path);
+        }
+
+        private bool BusyWithWindow()
+        {
+            if (!Enabled) return true;                      // חלון מודאלי, גם של ווינדוס (״שמירה בשם״) - הוא מכבה את הבעלים
+            foreach (Form f in Application.OpenForms) if (f != this && f.Visible && f.Modal) return true;
+            return false;
+        }
+
+        private void OpenFromOtherLaunch(string path)
+        {
+            // קובץ וידאו או קול אחר מוחק את אזורי הטשטוש (הם של הקובץ הקודם) - בלי לשאול, כמו גרירה. כאן המשתמש לחץ על קובץ
+            // בסייר ואולי לא זוכר שיש עבודה פתוחה, אז שואלים כשיש מה לאבד
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            bool media = ext != Project.Extension && !FileTypes.Is(FileTypes.Subtitles, path) && ext != ".txt" && ext != ".xml";
+            if (media && HasZones && !string.Equals(path, _mediaPath, StringComparison.OrdinalIgnoreCase)
+                && !ConfirmDiscard(Lang.T("לפתוח קובץ אחר?"), Lang.T("אזורי הטשטוש שלא נשמרו יימחקו: הם שייכים לקובץ שפתוח עכשיו."))) return;
+            OpenAny(path);
+        }
 
         private static int S(double v) { return Theme.S(v); }
 
@@ -1978,6 +2024,7 @@ namespace SubtitleStudio
         private void OnTick()
         {
             if (IsDisposed || Disposing) return;
+            if (_launchWaiting != null && !BusyWithWindow()) { string w = _launchWaiting; _launchWaiting = null; OpenFromOtherLaunch(w); }
             UpdateExportLabel();
             Bitmap f = _engine.Tick();
             if (f != null) _video.SetFrame(f);

@@ -46,6 +46,18 @@ namespace SubtitleStudio
             else if (saved != null) Lang.Set(saved);
             else Lang.Set(Lang.Detect());
 
+            // **עותק אחד** (ממצא 5 בבדיקת החוויה): פתיחה נוספת מוסרת את הקובץ לחלון שכבר פתוח ויוצאת - לפני ההגדרות והמנוע,
+            // שלא יעלה חלון פריסה רגע לפני היציאה. ``--after <pid>`` - הפעלה מחדש שמחכה שהעותק הישן ייצא.
+            int afterPid = 0;
+            string file = null;
+            if (args != null)
+                for (int i = 0; i < args.Length; i++)
+                {
+                    if (args[i] == SingleInstance.AfterArg && i + 1 < args.Length) { int.TryParse(args[++i], out afterPid); continue; }
+                    if (file == null && File.Exists(args[i])) file = Path.GetFullPath(args[i]);
+                }
+            if (!SingleInstance.Claim(Application.ExecutablePath, file, afterPid)) return;
+
             SubStyle style = Settings.Load();
 
             // פריסת מנוע הווידאו המוטמע (בפעם הראשונה בלבד)
@@ -54,7 +66,7 @@ namespace SubtitleStudio
             MainForm f = new MainForm();
             f.ApplyLoadedStyle(style);
             if (Settings.Maximized) f.WindowState = FormWindowState.Maximized;   // רק בהרצה אמיתית - הבדיקות בונות את החלון בעצמן
-            if (args != null && args.Length > 0 && File.Exists(args[0])) f.OpenOnStart(args[0]);
+            if (file != null) f.OpenOnStart(file);
             Application.Run(f);
         }
 
