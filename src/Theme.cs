@@ -626,6 +626,23 @@ namespace SubtitleStudio
             try { b.Select(Math.Min(ss, b.TextLength), sl); if (focused && !b.Focused) b.Focus(); } catch { }
         }
 
+        /// <summary>**שדה נתיב: מימין לשמאל כששם הקובץ (הקטע האחרון) עברי**, ואחרת משמאל לימין. בשדה משמאל לימין ״שיעור לדוגמה.mp4״
+        /// נראה לקורא עברי כאילו ״.mp4״ בתחילת השם (בדיקת חוויה, 2.12.2026, ממצא 18) - כך גם בחלון השמירה של ווינדוס בעברית.
+        /// תיקייה עברית עם שם לועזי נקראת נכון בשני הכיוונים.</summary>
+        internal static void FitPathDirection(TextBox b)
+        {
+            if (b == null || b.IsDisposed) return;
+            string s = b.Text ?? "";
+            int cut = s.LastIndexOfAny(new char[] { '\\', '/' });
+            RightToLeft want = HasRtl(cut >= 0 ? s.Substring(cut + 1) : s) ? RightToLeft.Yes : RightToLeft.No;
+            if (b.RightToLeft == want) return;
+            int ss = b.SelectionStart, sl = b.SelectionLength;
+            bool focused = b.Focused;
+            b.RightToLeft = want;
+            b.TextAlign = HorizontalAlignment.Left;               // בתיבה מימין לשמאל Left = תחילת השורה, כלומר ימין
+            try { b.Select(Math.Min(ss, b.TextLength), sl); if (focused && !b.Focused) b.Focus(); } catch { }
+        }
+
         /// <summary>טקסט ממורכז מימין לשמאל: בממשק עברי - כשיש בו אות עברית (גם אחרי מספר או מילה לועזית);
         /// בממשק אנגלי - כשהאות החזקה הראשונה עברית.</summary>
         internal static bool CenterRtl(string s) { return Lang.Rtl ? HasRtl(s) : RtlText(s); }

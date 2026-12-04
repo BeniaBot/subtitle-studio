@@ -45,7 +45,14 @@ namespace SubtitleStudio
         public BtnKind Kind = BtnKind.Subtle;
         public float Radius = 8f;
         public bool Checkable = false;
-        public bool Checked = false;
+        /// <summary>**מצייר מחדש כשמשתנה** (4.12.2026): עד כאן שדה - ``SetMode`` בחלון ההטמעה סימן כרטיס אחד ובטל את השני, ושניהם נשארו
+        /// מצוירים כבחורים עד שהעכבר עבר מעליהם (ראה ``_research\subtext-handoff\UX-2026-12-02.md`` ממצא 28).</summary>
+        public bool Checked
+        {
+            get { return _checked; }
+            set { if (_checked == value) return; _checked = value; Invalidate(); }
+        }
+        private bool _checked;
         public Color Tint = Color.Empty;
         /// <summary>הרוחב המקורי, לפני שהפריסה מצמצמת לאייקון בלבד.</summary>
         public int PrefWidth;
@@ -829,7 +836,7 @@ namespace SubtitleStudio
             Box.ForeColor = Theme.Text;
             Box.Font = Theme.Ui;
             // הכיוון לפי מה שכתוב (0.8.22) - חוץ משדה נתיב/לטיני קבוע (Ltr)
-            Box.TextChanged += delegate { if (!_fixedDir) Theme.FitDirection(Box); ShowTail(); };
+            Box.TextChanged += delegate { if (PathMode) Theme.FitPathDirection(Box); else if (!_fixedDir) Theme.FitDirection(Box); ShowTail(); };
             Box.LostFocus += delegate { ShowTail(); };
             Box.HandleCreated += delegate { ShowTail(); };
             Box.Multiline = multiline;
@@ -875,11 +882,15 @@ namespace SubtitleStudio
     internal class ComboItems
     {
         private readonly System.Collections.Generic.List<object> _list = new System.Collections.Generic.List<object>();
+        /// <summary>הרשימה שמציירת את הפריטים - **כל שינוי מצייר אותה מחדש** (4.12.2026): ב״המרת פורמט״, במעבר ל״רק הקול״ הפריטים
+        /// הוחלפו והבחירה נשארה 0, אז שום דבר לא צייר - והרשימה הסגורה המשיכה להראות ״מהיר - בלי לגעת באיכות״ של הוידאו.</summary>
+        internal Control Owner;
         public int Count { get { return _list.Count; } }
-        public object this[int i] { get { return _list[i]; } set { _list[i] = value; } }
-        public void Add(object o) { _list.Add(o); }
-        public void AddRange(object[] arr) { if (arr != null) _list.AddRange(arr); }
-        public void Clear() { _list.Clear(); }
+        public object this[int i] { get { return _list[i]; } set { _list[i] = value; Changed(); } }
+        public void Add(object o) { _list.Add(o); Changed(); }
+        public void AddRange(object[] arr) { if (arr != null) _list.AddRange(arr); Changed(); }
+        public void Clear() { _list.Clear(); Changed(); }
+        private void Changed() { if (Owner != null) Owner.Invalidate(); }
         public int IndexOfText(string t)
         {
             for (int i = 0; i < _list.Count; i++)
@@ -898,6 +909,7 @@ namespace SubtitleStudio
 
         public Combo()
         {
+            Items.Owner = this;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                      ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             Height = Theme.S(34);
@@ -1573,6 +1585,35 @@ namespace SubtitleStudio
                 h(this, EventArgs.Empty);
             }
             base.OnMouseClick(e);
+        }
+
+        /// <summary>**מקלדת** (4.12.2026): Esc סוגר, חצים עוברים בין הפריטים, Enter בוחר. עד כאן התפריט (וכל רשימה נפתחת, שנפתחת בו)
+        /// התעלם מהמקלדת - Esc לא סגר את רשימת האיכות ב״המרת פורמט״.</summary>
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            switch (keyData)
+            {
+                case Keys.Escape: Close(); return true;
+                case Keys.Down: case Keys.Up:
+                {
+                    int step = keyData == Keys.Down ? 1 : -1, n = _items.Count;
+                    for (int k = 1; k <= n; k++)
+                    {
+                        int i = ((_hover < 0 ? (step > 0 ? -1 : 0) : _hover) + step * k % n + n) % n;
+                        if (!_items[i].Separator && !_items[i].Header && _items[i].Enabled) { _hover = i; Invalidate(); break; }
+                    }
+                    return true;
+                }
+                case Keys.Enter: case Keys.Space:
+                    if (_hover >= 0 && _hover < _items.Count && _items[_hover].Enabled && _items[_hover].Click != null)
+                    {
+                        EventHandler h = _items[_hover].Click;
+                        Close();
+                        h(this, EventArgs.Empty);
+                    }
+                    return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         protected override void OnPaint(PaintEventArgs e)
