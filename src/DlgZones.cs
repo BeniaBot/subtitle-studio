@@ -593,7 +593,8 @@ namespace SubtitleStudio
             Select(Math.Min(_canvas.Selected, _work.Zones.Count - 1));
         }
 
-        /// <summary>אזור חדש מגרירה על התמונה: מתחיל איפה שהנגן עומד (בהתחלה - כל הסרט), עד הסוף; המראה והצורה - כמו בפעם הקודמת.</summary>
+        /// <summary>אזור חדש מגרירה על התמונה: מתחיל איפה שהנגן עומד (בהתחלה - כל הסרט), עד הסוף; **ואם הנגן בתוך קטע שמסומן על הציר -
+        /// הזמן של הקטע** (4.12.2026: סימנתי 0:29.4-0:33.4, גררתי, והאזור קיבל ״מ-00:33.4 עד הסוף״). המראה והצורה - כמו בפעם הקודמת.</summary>
         internal void AddZone(RectangleF area)
         {
             Push("add");
@@ -602,6 +603,12 @@ namespace SubtitleStudio
             z.Look = _lastLook; z.Ellipse = _lastEllipse; z.Pct = _lastPct;
             z.FromMs = _pos >= 500 ? _pos : -1;
             z.ToMs = -1;
+            long ma, mb;
+            if (_main != null && _main.MarkedRangeFor(out ma, out mb) && _pos >= ma - 100 && _pos <= mb + 100)
+            {
+                z.FromMs = ma >= 500 ? ma : -1;
+                z.ToMs = _mi != null && mb < _mi.DurationMs - 100 ? mb : -1;
+            }
             _work.Zones.Add(z);
             _changed = true;
             Select(_work.Zones.Count - 1);
@@ -789,12 +796,21 @@ namespace SubtitleStudio
                 Ui.Info(this, Lang.T("אין גלאי פנים"), Lang.T("בווינדוס הזה אין גלאי פנים מובנה (הוא קיים מווינדוס 10). את הפנים מסמנים ביד - גוררים על התמונה."));
                 return;
             }
-            _scanning = true; _faceStop = false; _workStart = DateTime.UtcNow;
-            _faceBtn.Text = Lang.T("לעצור"); _faceBtn.Icon = Ico.Stop; _faceBtn.Invalidate();
-            // **רק בקטע המסומן על הציר, כשיש** (כמו תמלול ותרגום) - בסרט ארוך חיפוש בכולו לוקח דקות
+            // **קטע מסומן על הציר - שואלים** (4.12.2026): עד כאן החיפוש רץ רק בקטע בלי לשאול, והודעת הסיום לא הזכירה את זה. בנימין: ״ברוב
+            // הסרט בכלל לא עבד, זה היה בקטע קצר״ - הקטע היה סימון של 4 שניות מקודם, ופנים ברורות ממש לפניו לא נסרקו
             long from = 0, to = _mi.DurationMs, ma, mb;
-            bool part = _main != null && _main.MarkedRangeFor(out ma, out mb) && (from = ma) >= 0 && (to = mb) > from;
-            if (!part) { from = 0; to = _mi.DurationMs; }
+            bool part = false;
+            if (_main != null && _main.MarkedRangeFor(out ma, out mb) && ma >= 0 && mb > ma)
+            {
+                int r = Ui.Msg(this, Lang.T("למצוא פנים"),
+                    Lang.F("על הציר מסומן הקטע {0}. לחפש פנים רק בו, או בכל הווידאו?", Theme.Ltr(Tc.Short(ma) + " – " + Tc.Short(mb))),
+                    Ico.Question, Lang.T("רק בקטע"), Lang.T("בכל הווידאו"), Lang.T("ביטול"));
+                if (r != 0 && r != 1) return;
+                part = r == 0;
+                if (part) { from = ma; to = mb; }
+            }
+            _scanning = true; _faceStop = false; _workStart = DateTime.UtcNow; _scanPart = part;
+            _faceBtn.Text = Lang.T("לעצור"); _faceBtn.Icon = Ico.Stop; _faceBtn.Invalidate();
             _canvas.Status = part ? Lang.T("מחפש פנים בקטע המסומן...") : Lang.T("מחפש פנים בווידאו..."); _canvas.Invalidate();
             string path = _mi.Path; MediaInfo mi = _mi;
             System.Threading.Thread th = new System.Threading.Thread(delegate ()
@@ -813,12 +829,14 @@ namespace SubtitleStudio
             if (DateTime.UtcNow - _lastProg < TimeSpan.FromMilliseconds(250)) return;
             _lastProg = DateTime.UtcNow;
             string eta = Eta(f);
-            try { BeginInvoke((Action)delegate { if (_scanning) { _canvas.Status = Lang.F("מחפש פנים בווידאו... {0}%", ((int)(f * 100)).ToString()) + eta; _canvas.Invalidate(); } }); }
+            try { BeginInvoke((Action)delegate { if (_scanning) { _canvas.Status = (_scanPart ? Lang.F("מחפש פנים בקטע המסומן... {0}%", ((int)(f * 100)).ToString()) : Lang.F("מחפש פנים בווידאו... {0}%", ((int)(f * 100)).ToString())) + eta; _canvas.Invalidate(); } }); }
             catch { }
         }
 
         /// <summary>מתי התחיל החיפוש או המעקב - להערכת הזמן שנשאר (`Eta`).</summary>
         private DateTime _workStart;
+        /// <summary>החיפוש הנוכחי רק בקטע המסומן (מה שההתקדמות אומרת).</summary>
+        private bool _scanPart;
 
         /// <summary>**כמה זמן נשאר** (1.11): חיפוש פנים בסרט של שעתיים לוקח רבע שעה, ו״12%״ לבד לא אומר אם לחכות או ללכת. לפי הקצב עד עכשיו,
         /// אחרי 5 שניות ו-3%; ריק לפני זה. ״ · עוד כ-8 דקות״ / ״ · עוד כ-40 שניות״ (בקפיצות של 5).</summary>
@@ -839,9 +857,11 @@ namespace SubtitleStudio
             _canvas.Status = null; _canvas.Invalidate();
             if (err != null) { Ui.Error(this, Lang.T("חיפוש הפנים נכשל"), ErrorText.Of(err)); return; }
             List<BlurZone> found = Faces.ToZones(hits ?? new List<Faces.Hit>(), _mi.DurationMs);
+            bool part = from > 0 || to < _mi.DurationMs;
+            string where = part ? Lang.F("החיפוש היה רק בקטע {0}.", Theme.Ltr(Tc.Short(from) + " – " + Tc.Short(to))) + "\n" : "";
             if (found.Count == 0)
             {
-                if (!stopped) Ui.Info(this, Lang.T("לא נמצאו פנים"), Lang.T("הגלאי לא מצא פנים בווידאו. פנים קטנות מאוד, מהצד או בחושך הוא עלול לפספס - אותן מסמנים ביד."));
+                if (!stopped) Ui.Info(this, Lang.T("לא נמצאו פנים"), where + Lang.T("הגלאי לא מצא פנים בווידאו. פנים קטנות מאוד, מהצד או בחושך הוא עלול לפספס - אותן מסמנים ביד."));
                 return;
             }
             Push("faces");
@@ -854,7 +874,7 @@ namespace SubtitleStudio
             _changed = true;
             Select(first);
             Seek(found[0].FromMs + 300);
-            Ui.Info(this, Lang.T("נמצאו פנים"), (stopped ? Lang.T("החיפוש נעצר באמצע - נוספו רק הפנים שנמצאו עד שם.") + "\n" : "") +
+            Ui.Info(this, Lang.T("נמצאו פנים"), where + (stopped ? Lang.T("החיפוש נעצר באמצע - נוספו רק הפנים שנמצאו עד שם.") + "\n" : "") +
                 (found.Count == 1
                     ? Lang.T("נוסף אזור פנים אחד, והוא זז עם הפנים. כדאי לעבור על הווידאו ולוודא שלא פוספס אף אחד: גלאי פנים מפספס לפעמים פנים קטנות, מהצד או בחושך - אותן מסמנים ביד.")
                     : Lang.F("נוספו {0} אזורים של פנים, וכל אחד זז עם הפנים. כדאי לעבור על הווידאו ולוודא שלא פוספס אף אחד: גלאי פנים מפספס לפעמים פנים קטנות, מהצד או בחושך - אותן מסמנים ביד.", Theme.Ltr(found.Count.ToString()))) +
@@ -914,8 +934,12 @@ namespace SubtitleStudio
             _changed = true;
             RefreshAll();
             double secs = (keys[keys.Count - 1].Ms - from) / 1000.0;
+            // **אזהרה שלא נעלמת** (4.12.2026): עד כאן Flash של שלוש שניות. אחרי החלפת סצנה הטשטוש ישב על מגילה, והפנים נראו בבירור -
+            // ומי שהסתכל רגע הצידה חשב שהן מוסתרות
             if (frames > 0 && lost * 5 > frames)
-                Flash(Lang.F("המעקב איבד את מה שבאזור ב-{0}% מהזמן - כדאי לעבור ולבדוק.", (lost * 100 / frames).ToString()));
+                Ui.Info(this, Lang.T("כדאי לבדוק את המעקב"),
+                    Lang.F("המעקב איבד את מה שבאזור ב-{0}% מהזמן. ברגעים האלה האזור נשאר במקום האחרון שבו ראה אותו, ומה שצריך להסתיר עלול להיות גלוי.", (lost * 100 / frames).ToString()) +
+                    "\n" + Lang.T("כדאי לעבור על הווידאו. איפה שהאזור סטה - גוררים אותו למקום הנכון ולוחצים שוב ״מעקב״, והוא ממשיך משם."));
             else Flash(Lang.F("המעקב הסתיים: {0} שניות.", Theme.Ltr(secs.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))), Theme.Good);
         }
 
